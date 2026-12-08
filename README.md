@@ -70,6 +70,10 @@ NOTICE for the licenses, which keep all your rights intact).
 - [On-device AI on Android](docs/research/on-device-ai-on-android.md) - an exploration of model options; no phone measurements were made.
 - [Soft talking ball](docs/research/soft-talking-ball.md) - a turn-taking idea, with recording explicitly optional and consent-based.
 
+## Roadmap ideas
+
+- **Cleaning-session pill (idea).** A BEFORE photo starts a real session: you put the phone down, clean, then come back for the AFTER shot. While an area has a BEFORE waiting for its AFTER, show an Android 16 Live Update (promoted ongoing notification): the area name and elapsed time as the status-bar chip, with one action that jumps straight to the AFTER camera. It clears when the AFTER is taken or the session is cancelled, and it never re-pings about an unfinished area later. Below Android 16 it degrades to the normal ongoing notification. Background: [Continue Reading pill](https://vanipy.com/kaji/continue-reading-pill/). Nothing built.
+
 ## License
 
 AGPL-3.0: the GNU Affero General Public License, version 3 (see `LICENSE`). Declared for this repository by its owner on 2026-11-20, because the bundled YOLO models are AGPL-3.0. Other components keep their own licenses (see the "Sources and licenses" notes and `NOTICE`).
