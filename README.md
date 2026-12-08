@@ -44,6 +44,9 @@ what the trial is for.
    Do not tap through it - we look at it together first.
 4. Open "Kemas" and allow the camera permission.
 
+Updates are manual: install the newer APK the same way, over the existing
+app; there is no in-app updater.
+
 ## Uninstall / recovery
 
 Uninstalling removes the app and everything it created or stored: your
