@@ -1,19 +1,5 @@
-# Soft talking ball for turn-taking: idea note
+# Soft talking ball: moved to Kaji
 
-Status: idea only. Nothing built or bought.
+Status: this idea note moved to Kaji on 8 Dec 2026. It now lives in the standup-ball page's source note: [kaji/docs/standup-ball.md, "The 17 Nov idea note"](https://github.com/irvan-putra/kaji/blob/main/docs/standup-ball.md#the-17-nov-idea-note-moved-from-kemas), and the idea itself is developed on the Kaji page: [The standup ball](https://vanipy.com/kaji/standup-ball/).
 
-## Idea
-A soft, throwable ball used in a talk or workshop. Whoever holds it speaks, and passing it passes the turn. Any recording or note-taking should only happen with the informed agreement of everyone taking part, announced beforehand, with a clear off switch and a plan for who can see or keep the notes; silent ambient recording is not part of the idea.
-
-## Two goals, kept separate
-1. Turn-taking: a plain soft ball already does this, with no electronics.
-2. Listening and notes: the ball only signals who has the floor; any recording is optional, done by a phone or laptop only with participants' informed agreement and privacy safeguards.
-
-## Options to compare
-- Plain ball, no electronics (baseline).
-- Ball with a small microcontroller and motion sensor that reports each pass to a phone.
-- Phone-only version: tap the screen to pass the turn.
-
-## Open questions
-- Does the electronics add anything over the baseline?
-- Parts cost and safety of a throwable device. Needs a dated price check before any figures are given.
+Nothing built or bought; the idea is parked. kemas keeps no separate copy.
