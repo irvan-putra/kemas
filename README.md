@@ -10,30 +10,6 @@ Everything happens on the phone. The app has no internet permission, no
 account, no ads, no analytics. Photos never leave the app unless you share
 them yourself.
 
-## What this build is
-
-A personal test build, made for one phone (Samsung Galaxy A24).
-It is a debug-signed APK installed by sideloading, not from Play Store.
-
-Tested so far: the code compiles, its unit tests pass, and every screen has
-been visually checked as a rendered preview. It has NOT yet run on a real
-phone - camera, performance, and storage behavior on the actual device are
-what the trial is for.
-
-## Known limits (please read before judging it)
-
-- The object recognizer knows the 80 general COCO categories (bottle, cup,
-  bowl, chair, ...). It does NOT reliably recognize cookware or dishes; in
-  ambiguous scenes the app can report "unable to assess recognized objects"
-  rather than pretending.
-- The verdict covers only recognized-object changes and pixel-visible change.
-  It cannot see dirt, grease, dust, or hygiene, and says so next to every
-  verdict.
-- A dark photo scores lower regardless of mess. Good light helps.
-- The streak counts real sessions only. The built-in "Kitchen sink (sample)"
-  area uses a bundled generic illustration as its BEFORE and never counts toward
-  the streak; attaching an AFTER to it asks for explicit confirmation first.
-
 ## Install
 
 1. Get app-debug.apk onto the phone (send it to yourself as a WhatsApp
@@ -75,6 +51,32 @@ NOTICE for the licenses, which keep all your rights intact).
 
 ## Roadmap ideas
 
+
+### What this build is
+
+
+A personal test build, made for one phone (Samsung Galaxy A24).
+It is a debug-signed APK installed by sideloading, not from Play Store.
+
+Tested so far: the code compiles, its unit tests pass, and every screen has
+been visually checked as a rendered preview. It has NOT yet run on a real
+phone - camera, performance, and storage behavior on the actual device are
+what the trial is for.
+
+### Known limits (please read before judging it)
+
+
+- The object recognizer knows the 80 general COCO categories (bottle, cup,
+  bowl, chair, ...). It does NOT reliably recognize cookware or dishes; in
+  ambiguous scenes the app can report "unable to assess recognized objects"
+  rather than pretending.
+- The verdict covers only recognized-object changes and pixel-visible change.
+  It cannot see dirt, grease, dust, or hygiene, and says so next to every
+  verdict.
+- A dark photo scores lower regardless of mess. Good light helps.
+- The streak counts real sessions only. The built-in "Kitchen sink (sample)"
+  area uses a bundled generic illustration as its BEFORE and never counts toward
+  the streak; attaching an AFTER to it asks for explicit confirmation first.
 - **Cleaning-session pill (idea).** A BEFORE photo starts a real session: you put the phone down, clean, then come back for the AFTER shot. While an area has a BEFORE waiting for its AFTER, show an Android 16 Live Update (promoted ongoing notification): the area name and elapsed time as the status-bar chip, with one action that jumps straight to the AFTER camera. It clears when the AFTER is taken or the session is cancelled, and it never re-pings about an unfinished area later. Below Android 16 it degrades to the normal ongoing notification. Background: [Continue Reading pill](https://vanipy.com/kaji/continue-reading-pill/). Nothing built. Tracked as issue #1.
 
 ## License
