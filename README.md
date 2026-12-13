@@ -6,6 +6,8 @@ for alignment, and the app shows what visibly changed: a difference overlay,
 a percentage, a tally of recognized objects, and a short verdict that says
 plainly what it can and cannot see.
 
+The roadmap is the [Roadmap ideas](#roadmap-ideas): one line per item, each pointing at its issue.
+
 Everything happens on the phone. The app has no internet permission, no
 account, no ads, no analytics. Photos never leave the app unless you share
 them yourself.
