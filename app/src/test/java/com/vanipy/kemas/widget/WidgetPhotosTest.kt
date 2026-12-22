@@ -92,4 +92,23 @@ class WidgetPhotosTest {
         val zone = v.findViewById<android.widget.TextView>(R.id.widget_zone).text.toString()
         org.junit.Assert.assertEquals("No checks yet", zone)
     }
+
+    @Test
+    fun `the widget shows the zone with the newest check`() {
+        val store = Store(File(context.filesDir, "data.json"))
+        val kitchen = store.addArea("Kitchen")
+        val desk = store.addArea("Desk")
+        val older = store.createSession(kitchen.id, photo("k-before.jpg", 40, 30).absolutePath)
+        store.completeSession(older.id, photo("k-after.jpg", 40, 30).absolutePath, null, 5f, null, null)
+        Thread.sleep(5)
+        val newer = store.createSession(desk.id, photo("d-before.jpg", 40, 30).absolutePath)
+        store.completeSession(newer.id, photo("d-after.jpg", 40, 30).absolutePath, null, 7f, null, null)
+
+        val v = shown(KemasWidgetProvider.buildViews(context))
+
+        org.junit.Assert.assertEquals(
+            "Desk",
+            v.findViewById<android.widget.TextView>(R.id.widget_zone).text.toString(),
+        )
+    }
 }
