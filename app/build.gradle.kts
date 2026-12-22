@@ -41,7 +41,17 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
-            all { it.systemProperty("robolectric.graphicsMode", "NATIVE") }
+            all {
+                it.systemProperty("robolectric.graphicsMode", "NATIVE")
+                // Robolectric defines the app's classes in its own sandbox classloader, which
+                // reports no source location; without this every class a Robolectric test
+                // exercises is measured as if it never ran. jdk.internal.* is out because the JDK's
+                // loader is not this app's code.
+                it.extensions.configure<org.gradle.testing.jacoco.plugins.JacocoTaskExtension> {
+                    setIncludeNoLocationClasses(true)
+                    setExcludes(listOf("jdk.internal.*"))
+                }
+            }
         }
     }
 }
