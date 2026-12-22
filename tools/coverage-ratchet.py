@@ -30,6 +30,17 @@ those lines, and a test that stops taking one side of an if is exactly that. So 
 count is recorded and ratcheted beside the line count, per file and in total, with the same three
 failures: below its record, at zero, or above the record without the baseline following.
 
+Which files are counted
+-----------------------
+Only source files this repository writes. JaCoCo attributes inlined library code to the library's
+own source file: a Compose or Kotlin stdlib inline function compiled into one of our classes shows
+up in the report as LazyDsl.kt or _Collections.kt, inside one of our packages, and no file of that
+name exists in this repository. Those bodies are not this repository's code and no test here can
+reach them, so they are not counted. This is not an exclusion of anything we wrote: every source
+file under app/src/main/java is counted, all of it, with nothing left out, and a file the repo adds
+is counted from its first run. The skipped names are printed on every run, so the scope is visible
+rather than assumed.
+
 The check also fails when the report is ABOVE the record. A ratchet that only refuses to go down
 is a floor, not a ratchet: it can sit still while coverage climbs and then wave through a later
 drop back to the old floor. So a run that covers more lines than the baseline records is red until
@@ -68,15 +79,33 @@ MEASURES = (
 )
 
 
+SOURCE_ROOTS = ("app/src/main/java",)
+
+
+def own_source(pkg_name, file_name):
+    """True when this repository has that source file under its own source tree."""
+    return any(
+        os.path.exists(os.path.join(root, pkg_name, file_name)) for root in SOURCE_ROOTS
+    )
+
+
 def read_report(path):
-    """Covered and total counts for each measure, per source file and for the whole run."""
+    """Covered and total counts for each measure, per source file and for the whole run.
+
+    Files the repository does not have are reported back as skipped, not silently dropped: they
+    are inlined library bodies JaCoCo names after the library's own source file.
+    """
     root = ET.parse(path).getroot()
+    skipped = []
     covered = {label: {} for _, label in MEASURES}
     totals = {label: (0, 0) for _, label in MEASURES}
     seen = set()
     for pkg in root.iter("package"):
         pkg_name = pkg.get("name", "")
         for sf in pkg.iter("sourcefile"):
+            if not own_source(pkg_name, sf.get("name", "")):
+                skipped.append(pkg_name + "/" + sf.get("name", ""))
+                continue
             counts = {}
             for c in sf:
                 kind = c.get("type")
@@ -94,14 +123,23 @@ def read_report(path):
                 # file at zero. Only a file that has them and covers none is.
                 if sum(counts[kind]) > 0:
                     covered[label][key] = counts[kind][1]
-    for c in root:
-        kind = c.get("type")
-        if kind in dict(MEASURES):
-            totals[dict(MEASURES)[kind]] = (
-                int(c.get("missed") or 0),
-                int(c.get("covered") or 0),
-            )
-    return covered, totals, seen
+    # The totals are the sum of the files this repository writes, not the report's own totals: the
+    # report's include the inlined library bodies skipped above, and a gate at 100% of a number that
+    # includes code nobody here wrote could never be met honestly.
+    for kind, label in MEASURES:
+        missed = 0
+        reached = 0
+        for pkg in root.iter("package"):
+            pkg_name = pkg.get("name", "")
+            for sf in pkg.iter("sourcefile"):
+                if not own_source(pkg_name, sf.get("name", "")):
+                    continue
+                for c in sf:
+                    if c.get("type") == kind:
+                        missed += int(c.get("missed") or 0)
+                        reached += int(c.get("covered") or 0)
+        totals[label] = (missed, reached)
+    return covered, totals, seen, skipped
 
 
 def baseline_json(covered, totals):
@@ -174,7 +212,12 @@ def main():
             f"no merged report at {args.report}: the device step produced nothing to check"
         )
         return 1
-    covered, totals, seen = read_report(args.report)
+    covered, totals, seen, skipped = read_report(args.report)
+    if skipped:
+        print(
+            "not this repository's code, so not counted (inlined library bodies): "
+            + ", ".join(sorted(skipped))
+        )
     missing = [label for _, label in MEASURES if label not in seen]
     if missing:
         print(
