@@ -4,7 +4,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import com.vanipy.kemas.ui.CompositionTracingRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,8 +14,6 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class MainActivityComposeTest {
-    @get:Rule(order = 0)
-    val tracing = CompositionTracingRule()
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
