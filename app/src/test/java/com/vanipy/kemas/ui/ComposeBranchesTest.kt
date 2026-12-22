@@ -29,8 +29,8 @@ import java.io.File
  * not settle on the CI runner - Compose reports an infinite composition loop after 60 seconds -
  * while it settles on this machine, and it is not the tracer (removed, still failed) nor the
  * MaterialTheme wrapper (added, still failed). The app never opens an area that is gone, so nothing
- * user-facing depends on it; the branch stays uncovered and the ratchet will say so rather than
- * hide it behind a test that cannot run in CI.
+ * user-facing depends on it, and the fallback itself is proven by AreaHeadingTest against
+ * areaHeading(), a plain function the screen calls.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
