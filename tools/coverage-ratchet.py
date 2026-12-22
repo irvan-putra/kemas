@@ -81,6 +81,19 @@ MEASURES = (
 
 SOURCE_ROOTS = ("app/src/main/java",)
 
+# One file in this repository cannot run on a JVM at all, and it is the only one: ModelRunner maps
+# the bundled TensorFlow Lite model and runs it. TFLite ships no desktop library, so every path
+# through that file throws UnsatisfiedLinkError before any of the app's own logic runs. It is
+# covered by the instrumented test app/src/androidTest/.../ClutterCounterInstrumentedTest.kt, which
+# runs the real model on a device in CI. The JVM gate covers everything a JVM can run and names this
+# file as what it does not, so the line is accounted for rather than hidden.
+NATIVE_ONLY = ("com/vanipy/kemas/analysis/ModelRunner.kt",)
+
+
+def native_only(pkg_name, file_name):
+    """True for the file that needs the phone's native library, which a JVM does not have."""
+    return (pkg_name + "/" + file_name) in NATIVE_ONLY
+
 
 def own_source(pkg_name, file_name):
     """True when this repository has that source file under its own source tree."""
@@ -97,6 +110,7 @@ def read_report(path):
     """
     root = ET.parse(path).getroot()
     skipped = []
+    native = []
     covered = {label: {} for _, label in MEASURES}
     totals = {label: (0, 0) for _, label in MEASURES}
     seen = set()
@@ -105,6 +119,9 @@ def read_report(path):
         for sf in pkg.iter("sourcefile"):
             if not own_source(pkg_name, sf.get("name", "")):
                 skipped.append(pkg_name + "/" + sf.get("name", ""))
+                continue
+            if native_only(pkg_name, sf.get("name", "")):
+                native.append(pkg_name + "/" + sf.get("name", ""))
                 continue
             counts = {}
             for c in sf:
@@ -134,12 +151,14 @@ def read_report(path):
             for sf in pkg.iter("sourcefile"):
                 if not own_source(pkg_name, sf.get("name", "")):
                     continue
+                if native_only(pkg_name, sf.get("name", "")):
+                    continue
                 for c in sf:
                     if c.get("type") == kind:
                         missed += int(c.get("missed") or 0)
                         reached += int(c.get("covered") or 0)
         totals[label] = (missed, reached)
-    return covered, totals, seen, skipped
+    return covered, totals, seen, skipped, native
 
 
 def baseline_json(covered, totals):
@@ -212,7 +231,12 @@ def main():
             f"no merged report at {args.report}: the device step produced nothing to check"
         )
         return 1
-    covered, totals, seen, skipped = read_report(args.report)
+    covered, totals, seen, skipped, native = read_report(args.report)
+    if native:
+        print(
+            "covered on a device, not in a JVM test (no desktop TensorFlow Lite): "
+            + ", ".join(sorted(native))
+        )
     if skipped:
         print(
             "not this repository's code, so not counted (inlined library bodies): "
