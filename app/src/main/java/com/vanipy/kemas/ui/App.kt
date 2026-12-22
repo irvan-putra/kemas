@@ -223,6 +223,12 @@ fun HomeScreen(
     }
 }
 
+/**
+ * The heading an area screen shows. It is a plain function so the fallback for an area that is not
+ * there can be proven without composing the screen, which does not settle on the CI runner.
+ */
+internal fun areaHeading(area: Area?): String = area?.name ?: "Area"
+
 @Composable
 fun AreaScreen(
     store: Store,
@@ -238,7 +244,7 @@ fun AreaScreen(
     val fmt = remember { SimpleDateFormat("EEE d MMM, HH:mm", Locale.getDefault()) }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Text(area?.name ?: "Area", style = MaterialTheme.typography.headlineMedium)
+        Text(areaHeading(area), style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(16.dp))
         if (open == null) {
             Button(onClick = onTakeBefore, modifier = Modifier.fillMaxWidth()) {
