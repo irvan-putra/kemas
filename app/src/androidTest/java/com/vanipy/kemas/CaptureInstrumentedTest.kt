@@ -58,9 +58,11 @@ class CaptureInstrumentedTest {
             compose.onAllNodesWithText("Result").fetchSemanticsNodes().isNotEmpty() ||
                 compose.onAllNodesWithText("Camera error:", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
-        val errors = compose.onAllNodesWithText("Camera error:", substring = true).fetchSemanticsNodes()
+        val errors = compose.onAllNodesWithText("Camera error:", substring = true)
+            .fetchSemanticsNodes()
+            .map { node -> node.config.toString() }
         org.junit.Assert.assertTrue(
-            "the camera did not open on this device",
+            "the camera did not open on this device: $errors",
             errors.isEmpty(),
         )
         compose.onNodeWithText("Result").assertExists()
