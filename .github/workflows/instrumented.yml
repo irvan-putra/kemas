@@ -1,9 +1,9 @@
 name: kemas instrumented test (the bundled model)
 
-# The one thing a JVM test cannot run: TensorFlow Lite ships no desktop library, so
-# ModelRunner, which maps the bundled YOLO model and runs it, only works where the native library
-# is. This job runs it on an emulator, and that is what covers the file the JVM coverage gate names
-# as outside its reach.
+# The things a JVM test cannot run: TensorFlow Lite ships no desktop library, so ModelRunner, which
+# maps the bundled YOLO model and runs it, only works where the native library is; and binding a
+# camera needs a camera, so CameraBinder only works on a device. This job runs both on an emulator,
+# and that is what covers the two files the JVM coverage gate names as outside its reach.
 
 on:
   push:
@@ -39,6 +39,9 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
+          # A back camera has to exist: the capture test binds a preview and a capture use case to
+          # it and presses the shutter, which is what covers ui/CameraBinder.kt.
+          camera-back: emulated
           disable-animations: true
           script: ./gradlew --no-daemon connectedDebugAndroidTest
       - uses: actions/upload-artifact@v4

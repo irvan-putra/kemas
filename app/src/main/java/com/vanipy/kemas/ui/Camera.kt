@@ -5,10 +5,8 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
-import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Image
@@ -96,17 +94,7 @@ fun CaptureScreen(
         val future = ProcessCameraProvider.getInstance(context)
         future.addListener({
             runCatching {
-                val provider = future.get()
-                provider.unbindAll()
-                val preview = Preview.Builder().build().also {
-                    it.setSurfaceProvider(previewView.surfaceProvider)
-                }
-                provider.bindToLifecycle(
-                    lifecycleOwner,
-                    CameraSelector.DEFAULT_BACK_CAMERA,
-                    preview,
-                    imageCapture,
-                )
+                CameraBinder().bind(future.get(), lifecycleOwner, previewView, imageCapture)
             }.onFailure { error = it.message }
         }, ContextCompat.getMainExecutor(context))
     }

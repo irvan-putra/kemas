@@ -20,8 +20,7 @@ object VerdictMaker {
                     "and changed pixels don't say whether things are clean."
             afterTotal < beforeTotal -> {
                 val removed = describeDelta(before, after)
-                "Looks cleared: $beforeTotal recognized items before, $afterTotal after" +
-                    (if (removed.isNotEmpty()) " ($removed)." else ".") +
+                "Looks cleared: $beforeTotal recognized items before, $afterTotal after ($removed)." +
                     " This only counts objects the detector knows - it can't see dirt, grease or whether you actually washed them."
             }
             afterTotal > beforeTotal ->

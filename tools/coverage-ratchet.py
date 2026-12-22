@@ -81,17 +81,21 @@ MEASURES = (
 
 SOURCE_ROOTS = ("app/src/main/java",)
 
-# One file in this repository cannot run on a JVM at all, and it is the only one: ModelRunner maps
-# the bundled TensorFlow Lite model and runs it. TFLite ships no desktop library, so every path
-# through that file throws UnsatisfiedLinkError before any of the app's own logic runs. It is
-# covered by the instrumented test app/src/androidTest/.../ClutterCounterInstrumentedTest.kt, which
-# runs the real model on a device in CI. The JVM gate covers everything a JVM can run and names this
-# file as what it does not, so the line is accounted for rather than hidden.
-NATIVE_ONLY = ("com/vanipy/kemas/analysis/ModelRunner.kt",)
+# Two files cannot run on a JVM at all. ModelRunner maps the bundled TensorFlow Lite model and runs
+# it: TFLite ships no desktop library, so every path through it throws UnsatisfiedLinkError before
+# any of the app's own logic runs. CameraBinder hands CameraX its preview and capture use cases:
+# binding a camera needs a camera, and a JVM has none. Both are covered on an emulator by the
+# instrumented tests in app/src/androidTest, which run the real model and press the real shutter in
+# CI. The JVM gate covers everything a JVM can run and names these files as what it does not, so
+# every line is accounted for rather than hidden.
+NATIVE_ONLY = (
+    "com/vanipy/kemas/analysis/ModelRunner.kt",
+    "com/vanipy/kemas/ui/CameraBinder.kt",
+)
 
 
 def native_only(pkg_name, file_name):
-    """True for the file that needs the phone's native library, which a JVM does not have."""
+    """True for a file that needs the phone itself: its native library, or its camera."""
     return (pkg_name + "/" + file_name) in NATIVE_ONLY
 
 
@@ -234,7 +238,8 @@ def main():
     covered, totals, seen, skipped, native = read_report(args.report)
     if native:
         print(
-            "covered on a device, not in a JVM test (no desktop TensorFlow Lite): "
+            "covered on a device, not in a JVM test (the model needs the phone's native library, "
+            "the camera binding needs a camera): "
             + ", ".join(sorted(native))
         )
     if skipped:
