@@ -39,10 +39,14 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
-          # A back camera has to exist: the capture test binds a preview and a capture use case to
-          # it and presses the shutter, which is what covers ui/CameraBinder.kt.
-          camera-back: emulated
           disable-animations: true
+          # A back camera has to exist: the capture test binds a preview and a capture use case to
+          # it and presses the shutter, which is what covers ui/CameraBinder.kt. The emulator takes
+          # its cameras on the command line, and these options replace the action's defaults, so the
+          # defaults are repeated here.
+          emulator-options: >-
+            -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+            -camera-back emulated -camera-front none
           script: ./gradlew --no-daemon connectedDebugAndroidTest
       - uses: actions/upload-artifact@v4
         if: always()

@@ -52,8 +52,17 @@ class CaptureInstrumentedTest {
         compose.onNodeWithText("Take the AFTER photo from the same spot").assertExists()
         compose.onNodeWithText("Take photo").performClick()
 
+        // Wait for either outcome, then say which one happened: a camera that will not open is a
+        // different failure from a shutter that never answers, and the message has to say so.
         compose.waitUntil(timeoutMillis = 30_000) {
-            compose.onAllNodesWithText("Result").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Result").fetchSemanticsNodes().isNotEmpty() ||
+                compose.onAllNodesWithText("Camera error:", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
+        val errors = compose.onAllNodesWithText("Camera error:", substring = true).fetchSemanticsNodes()
+        org.junit.Assert.assertTrue(
+            "the camera did not open on this device",
+            errors.isEmpty(),
+        )
+        compose.onNodeWithText("Result").assertExists()
     }
 }
