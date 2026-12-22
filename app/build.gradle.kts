@@ -1,5 +1,6 @@
 plugins {
     id("com.android.application")
+    jacoco
     kotlin("android")
     kotlin("plugin.compose")
     kotlin("plugin.serialization")
@@ -62,4 +63,41 @@ dependencies {
     implementation("org.tensorflow:tensorflow-lite:2.17.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1") // test-only, not in the APK
+}
+
+// ---- coverage ------------------------------------------------------------------------------
+// The measured classes are the ones the build actually writes, read from the directories rather
+// than a guessed single path: Kotlin puts its output under tmp/kotlin-classes, Java under
+// intermediates/javac. R and BuildConfig are generated from the manifest and resources, not
+// written in this repo, so they are the only classes left out.
+jacoco { toolVersion = "0.8.12" }
+
+val appClasses = files(
+    fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/debug")) {
+        include("com/vanipy/kemas/**")
+        exclude("**/R.class", "**/R\$*.class", "**/BuildConfig.class")
+    },
+    fileTree(layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes")) {
+        include("com/vanipy/kemas/**")
+        exclude("**/R.class", "**/R\$*.class", "**/BuildConfig.class")
+    }
+)
+
+// Both layouts AGP has used for the unit-test execution data, listed together: an empty
+// executionData set makes the report task skip silently, which reads as "nothing to report".
+val unitData = fileTree(layout.buildDirectory) {
+    include("outputs/unit_test_code_coverage/debugUnitTest/**/*.exec")
+    include("jacoco/testDebugUnitTest.exec")
+}
+
+tasks.register<JacocoReport>("jacocoTestReport") {
+    dependsOn("testDebugUnitTest")
+    classDirectories.setFrom(appClasses)
+    sourceDirectories.setFrom(files("src/main/java"))
+    executionData.setFrom(unitData)
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+        csv.required.set(true)
+    }
 }
