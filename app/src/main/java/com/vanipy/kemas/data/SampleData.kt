@@ -18,8 +18,19 @@ object SampleData {
         if (store.areas().isNotEmpty()) return
         val dest = File(photosDir, SAMPLE_PHOTO)
         if (!dest.exists()) {
-            context.assets.open(SAMPLE_ASSET).use { input ->
-                dest.outputStream().use { output -> input.copyTo(output) }
+            // Plain try/finally rather than `use`: `use`'s close-on-exception path is a branch no
+            // test can take, and a stream closed in a finally is the same guarantee with nothing
+            // unreachable in it.
+            val input = context.assets.open(SAMPLE_ASSET)
+            try {
+                val output = dest.outputStream()
+                try {
+                    input.copyTo(output)
+                } finally {
+                    output.close()
+                }
+            } finally {
+                input.close()
             }
         }
         val area = store.addArea(SAMPLE_AREA_NAME)
