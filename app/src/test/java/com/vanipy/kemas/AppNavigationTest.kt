@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.vanipy.kemas.data.Store
+import com.vanipy.kemas.ui.CompositionTracingRule
 import com.vanipy.kemas.ui.App
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -26,6 +27,8 @@ import java.io.File
 @Config(sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AppNavigationTest {
+    @get:Rule(order = 0)
+    val tracing = CompositionTracingRule()
     @get:Rule
     val compose = createComposeRule()
 

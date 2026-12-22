@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.vanipy.kemas.data.Store
+import com.vanipy.kemas.ui.CompositionTracingRule
 import com.vanipy.kemas.ui.VerdictScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -29,6 +30,8 @@ import java.io.File
 @Config(sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class VerdictScreenTest {
+    @get:Rule(order = 0)
+    val tracing = CompositionTracingRule()
     @get:Rule
     val compose = createComposeRule()
 

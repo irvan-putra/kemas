@@ -25,6 +25,8 @@ import java.io.File
 @Config(sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ComposeBranchesTest {
+    @get:Rule(order = 0)
+    val tracing = CompositionTracingRule()
     @get:Rule
     val compose = createComposeRule()
 
