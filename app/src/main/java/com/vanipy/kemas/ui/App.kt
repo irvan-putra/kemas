@@ -308,6 +308,9 @@ fun VerdictScreen(
     sessionId: String,
     afterPathPending: String?,
     onDone: () -> Unit,
+    // The counter is a parameter so a test can hand it a model that answers, instead of the
+    // bundled TensorFlow Lite one, which a JVM cannot load.
+    makeCounter: (android.content.Context) -> ClutterCounter = { ClutterCounter(it) },
 ) {
     var session by remember(sessionId) { mutableStateOf(store.session(sessionId)) }
     var working by remember { mutableStateOf(false) }
@@ -339,7 +342,7 @@ fun VerdictScreen(
                 overlayFile.outputStream().use { overlayBitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }
                 var verdictText: String? = null
                 val summary = runCatching {
-                    val counter = ClutterCounter(appContext)
+                    val counter = makeCounter(appContext)
                     try {
                         val beforeCounts = counter.countRelevant(before)
                         val afterCounts = counter.countRelevant(after)

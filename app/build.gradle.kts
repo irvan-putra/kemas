@@ -115,7 +115,13 @@ tasks.register<JacocoReport>("jacocoTestReport") {
     dependsOn("testDebugUnitTest")
     classDirectories.setFrom(appClasses)
     sourceDirectories.setFrom(files("src/main/java"))
-    executionData.setFrom(unitData)
+    // This box cannot always finish the whole suite inside one shell window, so the tests can be
+    // run in parts and their exec files merged here: anything copied into build/jacoco-parts is
+    // read alongside the ordinary unit-test data.
+    executionData.setFrom(
+        unitData,
+        fileTree(layout.buildDirectory.dir("jacoco-parts")) { include("*.exec") },
+    )
     reports {
         xml.required.set(true)
         html.required.set(true)
