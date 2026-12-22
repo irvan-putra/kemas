@@ -48,6 +48,24 @@ fun rememberBitmap(path: String?, maxDim: Int = 1024): Bitmap? {
     return remember(path) { runCatching { Bitmaps.decode(path, maxDim) }.getOrNull() }
 }
 
+/**
+ * What CameraX reports back after the shutter. It is a class of its own because the camera is the
+ * only thing that can call it on a phone, and a test can hand it the same events directly.
+ */
+class PhotoSavedCallback(
+    private val photoFile: File,
+    private val onCaptured: (String) -> Unit,
+    private val onError: (String?) -> Unit,
+) : ImageCapture.OnImageSavedCallback {
+    override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
+        onCaptured(photoFile.absolutePath)
+    }
+
+    override fun onError(exception: ImageCaptureException) {
+        onError(exception.message)
+    }
+}
+
 @Composable
 fun CaptureScreen(
     title: String,
@@ -140,15 +158,7 @@ fun CaptureScreen(
                     imageCapture.takePicture(
                         options,
                         Executors.newSingleThreadExecutor(),
-                        object : ImageCapture.OnImageSavedCallback {
-                            override fun onImageSaved(result: ImageCapture.OutputFileResults) {
-                                onCaptured(photoFile.absolutePath)
-                            }
-
-                            override fun onError(exception: ImageCaptureException) {
-                                error = exception.message
-                            }
-                        },
+                        PhotoSavedCallback(photoFile, onCaptured) { error = it },
                     )
                 },
                 modifier = Modifier.align(Alignment.Center),
