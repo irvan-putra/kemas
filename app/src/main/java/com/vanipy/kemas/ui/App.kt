@@ -63,6 +63,29 @@ sealed interface Screen {
 }
 
 /** One safe area around every screen, including camera controls and the keyboard. */
+/**
+ * What the app does when the shutter delivers a photo. These live outside the composable because on
+ * a phone the camera is what calls them, and a test can call them directly instead of waiting for a
+ * camera that a JVM does not have.
+ */
+internal fun captureBeforeDone(
+    store: Store,
+    areaId: String,
+    path: String,
+    stack: MutableList<Screen>,
+    onChanged: () -> Unit,
+) {
+    store.createSession(areaId, path)
+    onChanged()
+    stack.removeAt(stack.lastIndex)
+}
+
+internal fun captureAfterDone(sessionId: String, stack: MutableList<Screen>, onChanged: () -> Unit) {
+    onChanged()
+    stack.removeAt(stack.lastIndex)
+    stack.add(Screen.Verdict(sessionId))
+}
+
 @Composable
 fun AppSafeArea(
     insets: WindowInsets = WindowInsets.safeDrawing.union(WindowInsets.ime),
@@ -105,11 +128,7 @@ fun App(store: Store, photosDir: File) {
             title = "Take the BEFORE photo",
             ghostPath = null,
             photoFile = File(photosDir, "before-${System.currentTimeMillis()}.jpg"),
-            onCaptured = { path ->
-                store.createSession(screen.areaId, path)
-                version++
-                stack.removeAt(stack.lastIndex)
-            },
+            onCaptured = { path -> captureBeforeDone(store, screen.areaId, path, stack) { version++ } },
             onCancel = { stack.removeAt(stack.lastIndex) },
         )
         is Screen.CaptureAfter -> {
@@ -121,11 +140,7 @@ fun App(store: Store, photosDir: File) {
                     title = "Take the AFTER photo from the same spot",
                     ghostPath = session.beforePath,
                     photoFile = File(photosDir, "after-${session.id}.jpg"),
-                    onCaptured = { path ->
-                        version++
-                        stack.removeAt(stack.lastIndex)
-                        stack.add(Screen.Verdict(session.id))
-                    },
+                    onCaptured = { captureAfterDone(session.id, stack) { version++ } },
                     onCancel = { stack.removeAt(stack.lastIndex) },
                 )
             }
