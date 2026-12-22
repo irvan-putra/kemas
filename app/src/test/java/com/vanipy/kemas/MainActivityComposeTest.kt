@@ -28,4 +28,18 @@ class MainActivityComposeTest {
         compose.onNodeWithText("Sample check").assertIsDisplayed()
         compose.onNodeWithText("Take AFTER photo").assertIsDisplayed()
     }
+
+    @Test
+    fun `back from an area returns to the home screen`() {
+        compose.waitForIdle()
+        compose.onNodeWithText("Kitchen sink (sample)").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Take AFTER photo").assertIsDisplayed()
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("kemas").assertIsDisplayed()
+        compose.onNodeWithText("Kitchen sink (sample)").assertIsDisplayed()
+    }
 }
