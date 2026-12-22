@@ -1,35 +1,36 @@
 package com.vanipy.kemas.ui
 
-import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.Preview
-import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.lifecycle.LifecycleOwner
 
 /**
- * The one place the app hands CameraX its use cases. Opening a camera and binding a preview to it
- * needs a device with a camera; a JVM has neither, so this file runs only on the emulator, where
- * the instrumented test opens the capture screen and presses the shutter. Everything the capture
- * screen decides - permission, the before-photo overlay, what to say when the camera will not
- * open - stays in the composable, where a JVM test reaches all of it.
+ * The two things the app asks of CameraX's provider, so a test can answer them without a camera.
+ * The real answer is [ProcessCameraProviderBinding], which is the only part of this that needs a
+ * device.
+ */
+interface CameraBinding {
+    fun unbindAll()
+    fun bindToLifecycle(owner: LifecycleOwner, preview: Preview, capture: ImageCapture)
+}
+
+/**
+ * Builds the preview and hands CameraX its use cases, in order: unbind what was there, attach the
+ * surface, bind the preview with the capture. Everything here is plain logic and is covered on the
+ * JVM against a fake [CameraBinding]; only the provider itself needs a camera.
  */
 class CameraBinder {
     fun bind(
-        provider: ProcessCameraProvider,
+        binding: CameraBinding,
         owner: LifecycleOwner,
         previewView: PreviewView,
         capture: ImageCapture,
     ) {
-        provider.unbindAll()
+        binding.unbindAll()
         val preview = Preview.Builder().build().also {
             it.setSurfaceProvider(previewView.surfaceProvider)
         }
-        provider.bindToLifecycle(
-            owner,
-            CameraSelector.DEFAULT_BACK_CAMERA,
-            preview,
-            capture,
-        )
+        binding.bindToLifecycle(owner, preview, capture)
     }
 }

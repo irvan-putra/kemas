@@ -94,7 +94,12 @@ fun CaptureScreen(
         val future = ProcessCameraProvider.getInstance(context)
         future.addListener({
             runCatching {
-                CameraBinder().bind(future.get(), lifecycleOwner, previewView, imageCapture)
+                CameraBinder().bind(
+                    ProcessCameraProviderBinding(future.get()),
+                    lifecycleOwner,
+                    previewView,
+                    imageCapture,
+                )
             }.onFailure { error = it.message }
         }, ContextCompat.getMainExecutor(context))
     }

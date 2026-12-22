@@ -90,7 +90,7 @@ SOURCE_ROOTS = ("app/src/main/java",)
 # every line is accounted for rather than hidden.
 NATIVE_ONLY = (
     "com/vanipy/kemas/analysis/ModelRunner.kt",
-    "com/vanipy/kemas/ui/CameraBinder.kt",
+    "com/vanipy/kemas/ui/ProcessCameraProviderBinding.kt",
 )
 
 
