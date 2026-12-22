@@ -74,14 +74,20 @@ class ComposeBranchesTest {
     fun `an area that is gone still shows a heading and its history`() {
         val store = Store(File(tmp.root, "data.json"))
         compose.setContent {
-            AreaScreen(
-                store = store,
-                areaId = "gone",
-                version = 0,
-                onTakeBefore = {},
-                onTakeAfter = {},
-                onOpenSession = {},
-            )
+            // The app's own wrapper, so this screen composes the way it does in the app rather than
+            // against bare defaults.
+            androidx.compose.material3.MaterialTheme {
+                androidx.compose.material3.Surface {
+                    AreaScreen(
+                        store = store,
+                        areaId = "gone",
+                        version = 0,
+                        onTakeBefore = {},
+                        onTakeAfter = {},
+                        onOpenSession = {},
+                    )
+                }
+            }
         }
         compose.onNodeWithText("Area").assertIsDisplayed()
         compose.onNodeWithText("Start a check - take BEFORE photo").assertIsDisplayed()
