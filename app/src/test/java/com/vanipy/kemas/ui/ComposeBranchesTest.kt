@@ -20,13 +20,15 @@ import java.io.File
  * The composables called the other way round from how the app happens to call them today: without
  * their optional parameters, for an area that no longer exists, and with a finished check that has
  * words and a summary to show.
+ *
+ * Deliberately without composition tracing: with a tracer installed this class did not settle on
+ * the CI runner (Espresso's AppNotIdleException), and the tracing path for these screens is covered
+ * in the classes that render them with the tracer on.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ComposeBranchesTest {
-    @get:Rule(order = 0)
-    val tracing = CompositionTracingRule()
     @get:Rule
     val compose = createComposeRule()
 
