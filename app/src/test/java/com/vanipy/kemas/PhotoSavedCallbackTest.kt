@@ -19,14 +19,20 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class PhotoSavedCallbackTest {
+    /** A capture target under the build dir: the test only needs a File and a
+     *  matching file:// uri, and a fixed /tmp path makes it depend on the
+     *  machine it runs on. */
+    private fun target(name: String): File =
+        File("build/reports/photos", name).apply { parentFile?.mkdirs() }
+
     @Test
     fun `a saved photo is reported by the path the app will read`() {
-        val target = File("/tmp/photos/before-1.jpg")
+        val target = target("before-1.jpg")
         var captured: String? = null
         var failures = 0
         val callback = PhotoSavedCallback(target, { captured = it }, { failures++ })
 
-        callback.onImageSaved(ImageCapture.OutputFileResults(Uri.parse("file:///tmp/photos/before-1.jpg")))
+        callback.onImageSaved(ImageCapture.OutputFileResults(Uri.fromFile(target)))
 
         assertEquals(target.absolutePath, captured)
         assertEquals("no error is reported on success", 0, failures)
@@ -36,7 +42,7 @@ class PhotoSavedCallbackTest {
     fun `a failed capture reports the camera's own message`() {
         var captured: String? = null
         var failure: String? = null
-        val callback = PhotoSavedCallback(File("/tmp/photos/before-2.jpg"), { captured = it }, { failure = it })
+        val callback = PhotoSavedCallback(target("before-2.jpg"), { captured = it }, { failure = it })
 
         callback.onError(ImageCaptureException(ImageCapture.ERROR_CAPTURE_FAILED, "camera is busy", null))
 
