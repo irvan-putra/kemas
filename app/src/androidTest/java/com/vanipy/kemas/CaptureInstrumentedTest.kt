@@ -50,6 +50,13 @@ class CaptureInstrumentedTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("Take the AFTER photo from the same spot").assertExists()
+        // The shutter is disabled until the camera is bound, so wait for it rather than tapping
+        // a dead button: the binding is asynchronous and the emulator is slow.
+        compose.waitUntil(timeoutMillis = 30_000) {
+            compose.onAllNodesWithText("Take photo").fetchSemanticsNodes().any { node ->
+                !node.config.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled)
+            }
+        }
         compose.onNodeWithText("Take photo").performClick()
 
         // Wait for either outcome, then say which one happened: a camera that will not open is a

@@ -83,6 +83,11 @@ fun CaptureScreen(
         )
     }
     var error by remember { mutableStateOf<String?>(null) }
+    // The shutter waits for the binding. takePicture on an unbound ImageCapture throws
+    // "Not bound to a valid Camera", and the binding is asynchronous: a fast tap on a slow
+    // phone (and the instrumented test on the emulator) reaches the shutter first. That was
+    // the instrumented failure, not a camera the device did not have.
+    var bound by remember { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted -> hasPermission = granted }
@@ -100,7 +105,7 @@ fun CaptureScreen(
                     previewView,
                     imageCapture,
                 )
-            }.onFailure {
+            }.onSuccess { bound = true }.onFailure {
                 // The class and the cause chain, not just the message: three instrumented runs
                 // said "Not bound to a valid Camera [ImageCapture...]" and nothing else, which is
                 // not enough to tell CameraX rejecting the use-case combination from something
@@ -151,7 +156,7 @@ fun CaptureScreen(
                 Text("Cancel")
             }
             Button(
-                enabled = hasPermission,
+                enabled = hasPermission && bound,
                 onClick = {
                     val options = ImageCapture.OutputFileOptions.Builder(photoFile).build()
                     imageCapture.takePicture(
