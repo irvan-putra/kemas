@@ -61,10 +61,27 @@ class CaptureInstrumentedTest {
         val errors = compose.onAllNodesWithText("Camera error:", substring = true)
             .fetchSemanticsNodes()
             .map { node -> node.config.toString() }
+        // What the device actually offers, in the failure message. Two runs have now failed
+        // with "Not bound to a valid Camera" under two different emulator camera options, and
+        // without the inventory there is no way to tell a device with no usable back camera
+        // from a binding that cannot use the one it has.
         org.junit.Assert.assertTrue(
-            "the camera did not open on this device: $errors",
+            "the camera did not open on this device: $errors; cameras on the device: ${cameraInventory()}",
             errors.isEmpty(),
         )
         compose.onNodeWithText("Result").assertExists()
     }
+
+    /** The device's cameras and what each reports, for the failure message. */
+    private fun cameraInventory(): String = runCatching {
+        val manager = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+            .targetContext.getSystemService(android.content.Context.CAMERA_SERVICE)
+            as android.hardware.camera2.CameraManager
+        manager.cameraIdList.joinToString { id ->
+            val c = manager.getCameraCharacteristics(id)
+            val facing = c.get(android.hardware.camera2.CameraCharacteristics.LENS_FACING)
+            val flash = c.get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE)
+            "$id(facing=$facing,flash=$flash)"
+        }.ifEmpty { "none reported" }
+    }.getOrElse { "could not read the camera service: $it" }
 }
