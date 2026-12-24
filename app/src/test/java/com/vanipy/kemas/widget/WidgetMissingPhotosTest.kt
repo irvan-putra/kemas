@@ -39,7 +39,27 @@ class WidgetMissingPhotosTest {
 
         val views = KemasWidgetProvider.buildViews(c, false, false, false)
 
-        assertNotNull("the widget is built even when the photos are gone", views)
+        val rendered = views.apply(c, android.widget.FrameLayout(c))
+        val zone = rendered.findViewById<android.widget.TextView>(com.vanipy.kemas.R.id.widget_zone)
+        org.junit.Assert.assertEquals("the widget shows the area with real data", "Desk", zone.text.toString())
+    }
+
+    @Test
+    fun `a photo that is not an image still builds a widget`() {
+        val c = context()
+        com.vanipy.kemas.demo.DemoMode.set(c, false)
+        val notAnImage = File(c.filesDir, "not-a-photo.txt")
+        notAnImage.writeText("this is not a jpeg")
+        val store = Store(File(c.filesDir, "data.json"))
+        val area = store.addArea("Desk")
+        val open = store.createSession(area.id, notAnImage.absolutePath)
+        store.completeSession(open.id, notAnImage.absolutePath, null, 1.0f, "Same")
+
+        val views = KemasWidgetProvider.buildViews(c, false, false, false)
+
+        val rendered = views.apply(c, android.widget.FrameLayout(c))
+        val zone = rendered.findViewById<android.widget.TextView>(com.vanipy.kemas.R.id.widget_zone)
+        org.junit.Assert.assertEquals("Desk", zone.text.toString())
     }
 
     @Test
@@ -52,6 +72,8 @@ class WidgetMissingPhotosTest {
 
         val views = KemasWidgetProvider.buildViews(c, false, false, false)
 
-        assertNotNull(views)
+        val rendered = views.apply(c, android.widget.FrameLayout(c))
+        val zone = rendered.findViewById<android.widget.TextView>(com.vanipy.kemas.R.id.widget_zone)
+        org.junit.Assert.assertEquals("Desk", zone.text.toString())
     }
 }
