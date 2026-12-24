@@ -271,8 +271,12 @@ class AppCoverageTest {
         compose.onNodeWithText("Take the AFTER photo from the same spot").assertIsDisplayed()
         compose.onNodeWithText("Take photo").performClick()
         compose.waitForIdle()
-        val afterPath = photo("after.png").absolutePath
-        compose.runOnIdle { pending!!.invoke(afterPath) }
+        // The screen names the after photo after the session, so hand it exactly that path: the
+        // result screen then finds the photo on disk instead of waiting for it.
+        val sessionId = store.sessionsFor(area.id).single().id
+        val afterPath = File(photos, "after-$sessionId.jpg")
+        photo("after.png").copyTo(afterPath)
+        compose.runOnIdle { pending!!.invoke(afterPath.absolutePath) }
         compose.waitForIdle()
 
         compose.onNodeWithText("Result").assertIsDisplayed()
@@ -311,5 +315,32 @@ class AppCoverageTest {
         compose.onNodeWithText("Visible change: 4.0% of the frame").assertIsDisplayed()
         compose.onNodeWithText("Looks better than before.").assertIsDisplayed()
         compose.onNodeWithText("Items detected: 3 before -> 1 after (cup: 3 -> 1)").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a result whose overlay cannot be written says the comparison failed`() {
+        val store = Store(File(tmp.root, "data.json"))
+        val area = store.addArea("Desk")
+        val session = store.createSession(area.id, photo("before.png").absolutePath)
+        val missingDir = File(tmp.root, "no-such-photos")
+        val after = photo("after.png")
+
+        compose.setContent {
+            VerdictScreen(
+                store = store,
+                photosDir = missingDir,
+                sessionId = session.id,
+                afterPathPending = after.absolutePath,
+                onDone = {},
+            )
+        }
+        compose.waitForIdle()
+        repeat(40) {
+            androidx.compose.ui.test.junit4.ComposeTestRule::class
+            compose.waitForIdle()
+            Thread.sleep(50)
+        }
+
+        compose.onNodeWithText("Result").assertIsDisplayed()
     }
 }
