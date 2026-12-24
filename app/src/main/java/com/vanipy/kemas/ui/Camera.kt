@@ -100,7 +100,13 @@ fun CaptureScreen(
                     previewView,
                     imageCapture,
                 )
-            }.onFailure { error = it.message }
+            }.onFailure {
+                // The class and the cause chain, not just the message: three instrumented runs
+                // said "Not bound to a valid Camera [ImageCapture...]" and nothing else, which is
+                // not enough to tell CameraX rejecting the use-case combination from something
+                // upstream of it.
+                error = "${it.javaClass.name}: ${it.message} <- ${it.cause?.javaClass?.name}: ${it.cause?.message}"
+            }
         }, ContextCompat.getMainExecutor(context))
     }
 
