@@ -15,7 +15,8 @@ import org.junit.Test
  * so this uses them, rather than leaving them as generated code nothing calls.
  */
 class SerializersTest {
-    private val json = Json { ignoreUnknownKeys = true }
+    // The store's own settings, so a round-trip here means the same thing it does in the app.
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     @Test
     fun `an area round-trips through its own serializer`() {

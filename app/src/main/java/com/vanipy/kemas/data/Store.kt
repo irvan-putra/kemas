@@ -35,7 +35,9 @@ private data class Db(
 )
 
 class Store(private val file: File) {
-    private val json = Json { prettyPrint = true; ignoreUnknownKeys = true }
+    // encodeDefaults so a record saved in the same millisecond it was made keeps
+    // its own createdAt instead of being re-stamped when it is read back.
+    private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; encodeDefaults = true }
     private var db: Db = load()
 
     private fun load(): Db =
