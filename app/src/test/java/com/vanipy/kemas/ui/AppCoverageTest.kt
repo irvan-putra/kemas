@@ -343,4 +343,36 @@ class AppCoverageTest {
 
         compose.onNodeWithText("Result").assertIsDisplayed()
     }
+
+    @Test
+    fun `a finished check with a verdict but no object counts shows the verdict alone`() {
+        val store = Store(File(tmp.root, "data.json"))
+        val area = store.addArea("Desk")
+        val session = store.createSession(area.id, photo("before.png").absolutePath)
+        val photos = tmp.newFolder("photos")
+        val overlay = File(photos, "overlay-${session.id}.jpg")
+        photo("overlay-source.png").copyTo(overlay)
+        store.completeSession(
+            session.id,
+            photo("after.png").absolutePath,
+            overlay.absolutePath,
+            6.0f,
+            "Hard to tell from these two.",
+            null,
+        )
+
+        compose.setContent {
+            VerdictScreen(
+                store = store,
+                photosDir = photos,
+                sessionId = session.id,
+                afterPathPending = null,
+                onDone = {},
+            )
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Hard to tell from these two.").assertIsDisplayed()
+        compose.onNodeWithText("Visible change: 6.0% of the frame").assertIsDisplayed()
+    }
 }
