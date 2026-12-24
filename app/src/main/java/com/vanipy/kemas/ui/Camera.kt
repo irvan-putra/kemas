@@ -87,23 +87,27 @@ fun CaptureScreen(
     onCaptured: (String) -> Unit,
     onCancel: () -> Unit,
     shutter: Shutter = cameraXShutter,
+    // Whether the app may use the camera, and whether it should ask. A phone asks Android; a test
+    // answers for itself and asks nothing, because there is no dialog to answer.
+    cameraPermission: (android.content.Context) -> Boolean = { ctx ->
+        ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+    },
+    requestPermission: Boolean = true,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val previewView = remember { PreviewView(context) }
     val imageCapture = remember { ImageCapture.Builder().build() }
-    var hasPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                PackageManager.PERMISSION_GRANTED
-        )
-    }
+    var hasPermission by remember { mutableStateOf(cameraPermission(context)) }
     var error by remember { mutableStateOf<String?>(null) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted -> hasPermission = granted }
 
-    LaunchedEffect(Unit) { if (!hasPermission) permissionLauncher.launch(Manifest.permission.CAMERA) }
+    LaunchedEffect(Unit) {
+        if (!hasPermission && requestPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
+    }
 
     LaunchedEffect(hasPermission) {
         if (!hasPermission) return@LaunchedEffect
