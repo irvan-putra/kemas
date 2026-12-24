@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -46,6 +47,7 @@ import com.vanipy.kemas.analysis.VerdictMaker
 import com.vanipy.kemas.data.Area
 import com.vanipy.kemas.data.Session
 import com.vanipy.kemas.data.Store
+import com.vanipy.kemas.data.deletePhotos
 import com.vanipy.kemas.demo.DemoMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -110,6 +112,7 @@ fun App(store: Store, photosDir: File) {
             version = version,
             onOpenArea = { stack.add(Screen.AreaDetail(it)) },
             onAreaAdded = { version++ },
+            onAreaDeleted = { version++ },
             demoOn = demoOn,
             onToggleDemo = {
                 DemoMode.set(context, !demoOn)
@@ -123,6 +126,7 @@ fun App(store: Store, photosDir: File) {
             onTakeBefore = { stack.add(Screen.CaptureBefore(screen.areaId)) },
             onTakeAfter = { sessionId -> stack.add(Screen.CaptureAfter(screen.areaId, sessionId)) },
             onOpenSession = { stack.add(Screen.Verdict(it)) },
+            onChanged = { version++ },
         )
         is Screen.CaptureBefore -> CaptureScreen(
             title = "Take the BEFORE photo",
@@ -164,10 +168,12 @@ fun HomeScreen(
     version: Int,
     onOpenArea: (String) -> Unit,
     onAreaAdded: () -> Unit,
+    onAreaDeleted: () -> Unit = {},
     demoOn: Boolean = false,
     onToggleDemo: () -> Unit = {},
 ) {
     var newArea by remember { mutableStateOf("") }
+    var areaToDelete by remember { mutableStateOf<Area?>(null) }
     val areas = remember(version) { store.areas() }
     val streak = remember(version) { store.streakDays() }
 
@@ -197,7 +203,18 @@ fun HomeScreen(
         LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(areas, key = { it.id }) { area ->
                 Card(modifier = Modifier.fillMaxWidth().clickable { onOpenArea(area.id) }) {
-                    Text(area.name, modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            area.name,
+                            modifier = Modifier.weight(1f).padding(vertical = 16.dp),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        // The button takes its own press, so pressing it does not open the area.
+                        TextButton(onClick = { areaToDelete = area }) { Text("Delete") }
+                    }
                 }
             }
         }
@@ -221,6 +238,19 @@ fun HomeScreen(
             ) { Text("Add") }
         }
     }
+    areaToDelete?.let { area ->
+        val checks = remember(area.id, version) { store.sessionsFor(area.id).size }
+        DeleteConfirmDialog(
+            title = "Delete ${area.name}?",
+            message = areaDeleteMessage(checks),
+            onConfirm = {
+                areaToDelete = null
+                deletePhotos(store.deleteArea(area.id))
+                onAreaDeleted()
+            },
+            onDismiss = { areaToDelete = null },
+        )
+    }
 }
 
 /**
@@ -237,10 +267,12 @@ fun AreaScreen(
     onTakeBefore: () -> Unit,
     onTakeAfter: (String) -> Unit,
     onOpenSession: (String) -> Unit,
+    onChanged: () -> Unit = {},
 ) {
     val area = remember(areaId, version) { store.areas().firstOrNull { it.id == areaId } }
     val sessions = remember(areaId, version) { store.sessionsFor(areaId) }
     val open = remember(areaId, version) { store.openSessionFor(areaId) }
+    var checkToDelete by remember { mutableStateOf<Session?>(null) }
     val fmt = remember { SimpleDateFormat("EEE d MMM, HH:mm", Locale.getDefault()) }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
@@ -274,6 +306,8 @@ fun AreaScreen(
                     ) {
                         Text("Take AFTER photo")
                     }
+                    Spacer(Modifier.height(4.dp))
+                    TextButton(onClick = { checkToDelete = open }) { Text("Delete this check") }
                 }
             }
             if (showSampleConfirm) {
@@ -292,19 +326,61 @@ fun AreaScreen(
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(sessions.filter { it.completedAt != null }, key = { it.id }) { s ->
                 Card(modifier = Modifier.fillMaxWidth().clickable { onOpenSession(s.id) }) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            fmt.format(Date(s.completedAt!!)) + if (s.sample) " (sample)" else "",
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        s.changedPercent?.let {
-                            Text("Visible change: %.1f%% of the frame".format(it), style = MaterialTheme.typography.bodyMedium)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(vertical = 16.dp)) {
+                            Text(
+                                fmt.format(Date(s.completedAt!!)) + if (s.sample) " (sample)" else "",
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            s.changedPercent?.let {
+                                Text("Visible change: %.1f%% of the frame".format(it), style = MaterialTheme.typography.bodyMedium)
+                            }
                         }
+                        // The button takes its own press, so pressing it does not open the check.
+                        TextButton(onClick = { checkToDelete = s }) { Text("Delete") }
                     }
                 }
             }
         }
     }
+    checkToDelete?.let { check ->
+        DeleteConfirmDialog(
+            title = "Delete this check?",
+            message = "Its photos are deleted from this phone with it. This cannot be undone.",
+            onConfirm = {
+                checkToDelete = null
+                deletePhotos(listOfNotNull(store.deleteSession(check.id)))
+                onChanged()
+            },
+            onDismiss = { checkToDelete = null },
+        )
+    }
+}
+
+/** What the confirm says before an area goes, with how many checks go with it. */
+internal fun areaDeleteMessage(checks: Int): String = when (checks) {
+    0 -> "It has no checks yet. Deleting it cannot be undone."
+    1 -> "It also deletes its 1 check and its photos from this phone. This cannot be undone."
+    else -> "It also deletes its $checks checks and their photos from this phone. This cannot be undone."
+}
+
+/** The one question asked before anything is deleted: a title, what goes with it, and two answers. */
+@Composable
+fun DeleteConfirmDialog(title: String, message: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { Text(message) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text("Delete it") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        },
+    )
 }
 
 @Composable
