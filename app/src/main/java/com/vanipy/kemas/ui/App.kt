@@ -137,19 +137,17 @@ fun App(store: Store, photosDir: File, shutter: Shutter = cameraXShutter) {
             shutter = shutter,
         )
         is Screen.CaptureAfter -> {
-            val session = store.session(screen.sessionId)
-            if (session == null) {
-                androidx.compose.runtime.LaunchedEffect(Unit) { stack.removeAt(stack.lastIndex) }
-            } else {
-                CaptureScreen(
-                    title = "Take the AFTER photo from the same spot",
-                    ghostPath = session.beforePath,
-                    photoFile = File(photosDir, "after-${session.id}.jpg"),
-                    onCaptured = { captureAfterDone(session.id, stack) { version++ } },
-                    onCancel = { stack.removeAt(stack.lastIndex) },
-                    shutter = shutter,
-                )
-            }
+            // The screen is only ever pushed for a check that is open, and deleting a check pops
+            // back out of it first, so the check is always here.
+            val session = requireNotNull(store.session(screen.sessionId))
+            CaptureScreen(
+                title = "Take the AFTER photo from the same spot",
+                ghostPath = session.beforePath,
+                photoFile = File(photosDir, "after-${session.id}.jpg"),
+                onCaptured = { captureAfterDone(session.id, stack) { version++ } },
+                onCancel = { stack.removeAt(stack.lastIndex) },
+                shutter = shutter,
+            )
         }
         is Screen.Verdict -> VerdictScreen(
             store = store,

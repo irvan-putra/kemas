@@ -375,4 +375,25 @@ class AppCoverageTest {
         compose.onNodeWithText("Hard to tell from these two.").assertIsDisplayed()
         compose.onNodeWithText("Visible change: 6.0% of the frame").assertIsDisplayed()
     }
+
+    @Test
+    fun `a result for a check that is not there compares nothing`() {
+        val store = Store(File(tmp.root, "data.json"))
+        val photos = tmp.newFolder("photos")
+        val after = photo("after.png")
+
+        compose.setContent {
+            VerdictScreen(
+                store = store,
+                photosDir = photos,
+                sessionId = "no-such-check",
+                afterPathPending = after.absolutePath,
+                onDone = {},
+            )
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Result").assertIsDisplayed()
+        compose.onNodeWithText("No comparison available yet.").assertIsDisplayed()
+    }
 }
