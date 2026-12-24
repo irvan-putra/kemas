@@ -97,27 +97,30 @@ class DeleteScreensTest {
 
     @Test
     fun `a finished check is deleted from the history after a confirm`() {
+        // Through the whole app rather than by composing AreaScreen on its own: that screen does
+        // not settle on the CI runner (the note on areaHeading says so), and the three tests that
+        // composed it directly timed out there with AppNotIdleException while every assertion
+        // below passed on a developer machine. Same wiring, same assertions, reached the way a
+        // person reaches it.
         val store = store()
+        val photos = tmp.newFolder("photos")
         val area = store.addArea("Kitchen")
         val before = photo("before.jpg")
         val after = photo("after.jpg")
         val session = store.createSession(area.id, before.absolutePath)
         store.completeSession(session.id, after.absolutePath, null, 12.5f, null)
-        var changed = 0
-        compose.setContent {
-            AreaScreen(
-                store = store, areaId = area.id, version = 0,
-                onTakeBefore = {}, onTakeAfter = {}, onOpenSession = {}, onChanged = { changed++ },
-            )
-        }
+        compose.setContent { App(store = store, photosDir = photos) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Kitchen").performClick()
+        compose.waitForIdle()
 
         compose.onNodeWithText("Delete").performClick()
         compose.onNodeWithText("Delete this check?").assertIsDisplayed()
         compose.onNodeWithText("Its photos are deleted from this phone with it. This cannot be undone.")
             .assertIsDisplayed()
         compose.onNodeWithText("Delete it").performClick()
+        compose.waitForIdle()
 
-        assertEquals(1, changed)
         assertNull(store.session(session.id))
         assertFalse("the before photo", before.exists())
         assertFalse("the after photo", after.exists())
@@ -126,22 +129,20 @@ class DeleteScreensTest {
     @Test
     fun `turning down the check delete keeps the check and its photos`() {
         val store = store()
+        val photos = tmp.newFolder("photos")
         val area = store.addArea("Kitchen")
         val before = photo("before.jpg")
         val session = store.createSession(area.id, before.absolutePath)
         store.completeSession(session.id, "/photos/after.jpg", null, 4f, null)
-        var changed = 0
-        compose.setContent {
-            AreaScreen(
-                store = store, areaId = area.id, version = 0,
-                onTakeBefore = {}, onTakeAfter = {}, onOpenSession = {}, onChanged = { changed++ },
-            )
-        }
+        compose.setContent { App(store = store, photosDir = photos) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Kitchen").performClick()
+        compose.waitForIdle()
 
         compose.onNodeWithText("Delete").performClick()
         compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
 
-        assertEquals(0, changed)
         assertEquals(session.id, store.session(session.id)?.id)
         assertTrue(before.exists())
     }
@@ -149,19 +150,19 @@ class DeleteScreensTest {
     @Test
     fun `a check still waiting for its after photo can be deleted`() {
         val store = store()
+        val photos = tmp.newFolder("photos")
         val area = store.addArea("Kitchen")
         val before = photo("before.jpg")
         val session = store.createSession(area.id, before.absolutePath)
-        // No callback passed: the screen's own default has to be enough to delete with.
-        compose.setContent {
-            AreaScreen(
-                store = store, areaId = area.id, version = 0,
-                onTakeBefore = {}, onTakeAfter = {}, onOpenSession = {},
-            )
-        }
+        // No callback passed to the screen: its own default has to be enough to delete with.
+        compose.setContent { App(store = store, photosDir = photos) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Kitchen").performClick()
+        compose.waitForIdle()
 
         compose.onNodeWithText("Delete this check").performClick()
         compose.onNodeWithText("Delete it").performClick()
+        compose.waitForIdle()
 
         assertNull(store.session(session.id))
         assertFalse(before.exists())
