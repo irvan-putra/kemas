@@ -81,7 +81,12 @@ class CaptureInstrumentedTest {
             val c = manager.getCameraCharacteristics(id)
             val facing = c.get(android.hardware.camera2.CameraCharacteristics.LENS_FACING)
             val flash = c.get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE)
-            "$id(facing=$facing,flash=$flash)"
+            val level = c.get(android.hardware.camera2.CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL)
+            val sizes = c.get(android.hardware.camera2.CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+                ?.getOutputSizes(android.graphics.ImageFormat.JPEG)
+                ?.joinToString(",") { "${it.width}x${it.height}" }
+                ?: "no jpeg sizes"
+            "$id(facing=$facing,flash=$flash,level=$level,jpeg=[$sizes])"
         }.ifEmpty { "none reported" }
     }.getOrElse { "could not read the camera service: $it" }
 }
