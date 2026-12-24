@@ -43,6 +43,35 @@ class KemasWidgetProvider : AppWidgetProvider() {
         private const val THUMB_W = 160
         private const val THUMB_H = 120
 
+        /**
+         * Where the widget's pictures come from. A phone reads the app's bundled assets and the
+         * phone's own files; a test hands in a source that fails, because a missing asset or an
+         * undecodable file cannot be staged on a device.
+         */
+        internal interface WidgetImages {
+            fun asset(c: Context, name: String): Bitmap?
+            fun file(path: String): Bitmap?
+
+            object Real : WidgetImages {
+                override fun asset(c: Context, name: String): Bitmap? =
+                    c.assets.open(name).use { input ->
+                        BitmapFactory.decodeStream(input)
+                            ?.let { Bitmap.createScaledBitmap(it, THUMB_W, THUMB_H, true) }
+                    }
+
+                override fun file(path: String): Bitmap? {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(path, bounds)
+                    if (bounds.outWidth <= 0) return null
+                    var sample = 1
+                    while (bounds.outWidth / (sample * 2) >= THUMB_W) sample *= 2
+                    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                    return BitmapFactory.decodeFile(path, opts)
+                        ?.let { Bitmap.createScaledBitmap(it, THUMB_W, THUMB_H, true) }
+                }
+            }
+        }
+
         internal fun buildViews(c: Context, options: Bundle): RemoteViews {
             // Let modern hosts choose the matching layout atomically during resize.
             // In particular, a photo-strip update must not remain after a tall resize.
@@ -60,7 +89,13 @@ class KemasWidgetProvider : AppWidgetProvider() {
 
         internal fun buildViews(c: Context): RemoteViews = buildViews(c, false)
 
-        internal fun buildViews(c: Context, compact: Boolean, tiny: Boolean = false, textOnly: Boolean = false): RemoteViews {
+        internal fun buildViews(
+            c: Context,
+            compact: Boolean,
+            tiny: Boolean = false,
+            textOnly: Boolean = false,
+            images: WidgetImages = WidgetImages.Real,
+        ): RemoteViews {
             val v = RemoteViews(c.packageName, if (tiny) R.layout.widget_kemas_tiny else if (compact) R.layout.widget_kemas_compact else R.layout.widget_kemas)
             val demo = DemoMode.isOn(c)
             v.setViewVisibility(R.id.widget_demo_badge, View.GONE)
@@ -70,12 +105,12 @@ class KemasWidgetProvider : AppWidgetProvider() {
                 v.setTextViewText(R.id.widget_progress_text,
                     "${DemoData.DONE} of ${DemoData.TOTAL} checks done - streak ${DemoData.STREAK_DAYS} days")
                 v.setProgressBar(R.id.widget_progress, DemoData.TOTAL, DemoData.DONE, false)
-                v.setImageViewBitmap(R.id.widget_before, loadAsset(c, DemoData.BEFORE_ASSET))
-                v.setImageViewBitmap(R.id.widget_after, loadAsset(c, DemoData.AFTER_ASSET))
+                v.setImageViewBitmap(R.id.widget_before, loadAsset(c, DemoData.BEFORE_ASSET, images))
+                v.setImageViewBitmap(R.id.widget_after, loadAsset(c, DemoData.AFTER_ASSET, images))
                 v.setViewVisibility(R.id.widget_after, View.VISIBLE)
                 v.setTextViewText(R.id.widget_hint, "")
             } else {
-                bindReal(c, v)
+                bindReal(c, v, images)
             }
 
             if (tiny) {
@@ -108,7 +143,7 @@ class KemasWidgetProvider : AppWidgetProvider() {
             return v
         }
 
-        private fun bindReal(c: Context, v: RemoteViews) {
+        private fun bindReal(c: Context, v: RemoteViews, images: WidgetImages) {
             val store = Store(File(c.filesDir, "data.json"))
             val areas = store.areas()
             var bestArea: Area? = null
@@ -136,32 +171,22 @@ class KemasWidgetProvider : AppWidgetProvider() {
                 "$done of ${sessions.size} check${if (sessions.size == 1) "" else "s"} done - streak ${store.streakDays()} day${if (store.streakDays() == 1) "" else "s"}")
             v.setProgressBar(R.id.widget_progress, sessions.size, done, false)
             v.setViewVisibility(R.id.widget_before, View.VISIBLE)
-            v.setImageViewBitmap(R.id.widget_before, loadScaled(bestSession.beforePath))
+            v.setImageViewBitmap(R.id.widget_before, loadScaled(bestSession.beforePath, images))
             val after = bestSession.afterPath
             if (after == null) {
                 v.setViewVisibility(R.id.widget_after, View.GONE)
                 v.setTextViewText(R.id.widget_hint, "Check in progress - take the AFTER photo")
             } else {
                 v.setViewVisibility(R.id.widget_after, View.VISIBLE)
-                v.setImageViewBitmap(R.id.widget_after, loadScaled(after))
+                v.setImageViewBitmap(R.id.widget_after, loadScaled(after, images))
                 v.setTextViewText(R.id.widget_hint, "")
             }
         }
 
-        private fun loadAsset(c: Context, name: String): Bitmap? = runCatching {
-            c.assets.open(name).use { input ->
-                BitmapFactory.decodeStream(input)?.let { Bitmap.createScaledBitmap(it, THUMB_W, THUMB_H, true) }
-            }
-        }.getOrNull()
+        private fun loadAsset(c: Context, name: String, images: WidgetImages): Bitmap? =
+            runCatching { images.asset(c, name) }.getOrNull()
 
-        private fun loadScaled(path: String): Bitmap? = runCatching {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(path, bounds)
-            if (bounds.outWidth <= 0) return null
-            var sample = 1
-            while (bounds.outWidth / (sample * 2) >= THUMB_W) sample *= 2
-            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-            BitmapFactory.decodeFile(path, opts)?.let { Bitmap.createScaledBitmap(it, THUMB_W, THUMB_H, true) }
-        }.getOrNull()
+        private fun loadScaled(path: String, images: WidgetImages): Bitmap? =
+            runCatching { images.file(path) }.getOrNull()
     }
 }

@@ -22,6 +22,15 @@ import java.io.File
 class WidgetMissingPhotosTest {
     private fun context(): Context = RuntimeEnvironment.getApplication()
 
+    /** Pictures that cannot be loaded at all: the asset is missing and the file will not decode. */
+    private object Broken : KemasWidgetProvider.Companion.WidgetImages {
+        override fun asset(c: Context, name: String): android.graphics.Bitmap? =
+            throw IllegalStateException("no such asset: $name")
+
+        override fun file(path: String): android.graphics.Bitmap? =
+            throw IllegalStateException("cannot decode: $path")
+    }
+
     @Test
     fun `a check whose photos are missing still builds a widget`() {
         val c = context()
@@ -75,5 +84,22 @@ class WidgetMissingPhotosTest {
         val rendered = views.apply(c, android.widget.FrameLayout(c))
         val zone = rendered.findViewById<android.widget.TextView>(com.vanipy.kemas.R.id.widget_zone)
         org.junit.Assert.assertEquals("Desk", zone.text.toString())
+    }
+
+    @Test
+    fun `a widget whose pictures cannot be read still builds`() {
+        val c = context()
+        com.vanipy.kemas.demo.DemoMode.set(c, true)
+
+        val demoViews = KemasWidgetProvider.buildViews(c, false, false, false, Broken)
+        assertNotNull("the demo widget builds without its assets", demoViews)
+
+        com.vanipy.kemas.demo.DemoMode.set(c, false)
+        val store = Store(File(c.filesDir, "data.json"))
+        val area = store.addArea("Desk")
+        store.createSession(area.id, File(c.filesDir, "gone.png").absolutePath)
+
+        val realViews = KemasWidgetProvider.buildViews(c, false, false, false, Broken)
+        assertNotNull("the real widget builds without its photos", realViews)
     }
 }
