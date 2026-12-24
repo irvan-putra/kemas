@@ -3,6 +3,7 @@ package com.vanipy.kemas
 import android.content.Context
 import com.vanipy.kemas.data.SampleData
 import com.vanipy.kemas.data.Store
+import com.vanipy.kemas.data.deletePhotos
 import com.vanipy.kemas.demo.DemoData
 import com.vanipy.kemas.demo.DemoMode
 import org.junit.Assert.assertEquals
@@ -65,6 +66,18 @@ class SampleAndDemoTest {
 
         assertEquals("already here", existing.readText())
         assertEquals(1, store.sessionsFor(store.areas().first().id).size)
+    }
+
+    @Test
+    fun `a deleted sample area does not come back on the next launch`() {
+        val store = store()
+        val photos = tmp.newFolder("photos")
+        SampleData.seed(context, store, photos)
+
+        deletePhotos(store.deleteArea(store.areas().single().id))
+        SampleData.seed(context, store, photos)
+
+        assertTrue("the sample you deleted stays deleted", store.areas().isEmpty())
     }
 
     @Test

@@ -25,7 +25,9 @@ object SampleData {
     internal var openDest: (File) -> OutputStream = { it.outputStream() }
 
     fun seed(context: Context, store: Store, photosDir: File) {
-        if (store.areas().isNotEmpty()) return
+        // The sample goes in once. An area of your own, or a sample you have already deleted,
+        // both mean there is nothing to seed.
+        if (store.areas().isNotEmpty() || store.seeded()) return
         val dest = File(photosDir, SAMPLE_PHOTO)
         if (!dest.exists()) {
             // `use` rather than a hand-written finally: the close-on-exception path it compiles is
@@ -39,5 +41,6 @@ object SampleData {
         }
         val area = store.addArea(SAMPLE_AREA_NAME)
         store.createSession(area.id, dest.absolutePath, sample = true)
+        store.markSeeded()
     }
 }

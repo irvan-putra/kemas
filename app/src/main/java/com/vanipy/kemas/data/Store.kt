@@ -32,7 +32,24 @@ data class Session(
 private data class Db(
     val areas: List<Area> = emptyList(),
     val sessions: List<Session> = emptyList(),
+    // Set once the bundled sample has been seeded, so deleting it does not bring it back on the
+    // next launch: seeding on an empty store would otherwise re-add it the moment the last area
+    // is deleted.
+    val seeded: Boolean = false,
 )
+
+/**
+ * Removes the photo files a deleted check leaves behind: its BEFORE photo, and the AFTER photo and
+ * overlay when it had them. A file that is already gone is not a failure - the record was what
+ * said it existed, and the record is gone with it.
+ */
+fun deletePhotos(sessions: List<Session>) {
+    sessions.forEach { session ->
+        listOfNotNull(session.beforePath, session.afterPath, session.overlayPath).forEach { path ->
+            File(path).delete()
+        }
+    }
+}
 
 class Store(private val file: File) {
     // encodeDefaults so a record saved in the same millisecond it was made keeps
@@ -62,6 +79,18 @@ class Store(private val file: File) {
     @Synchronized
     fun openSessionFor(areaId: String): Session? =
         db.sessions.filter { it.areaId == areaId && it.afterPath == null }.maxByOrNull { it.createdAt }
+
+    /** Whether the bundled sample has already been seeded into this store. */
+    @Synchronized
+    fun seeded(): Boolean = db.seeded
+
+    /** Records that the sample has been seeded, so it is not added again once it is deleted. */
+    @Synchronized
+    fun markSeeded() {
+        if (db.seeded) return
+        db = db.copy(seeded = true)
+        save()
+    }
 
     @Synchronized
     fun addArea(name: String): Area {
@@ -94,6 +123,34 @@ class Store(private val file: File) {
             }
         )
         save()
+    }
+
+    /**
+     * Removes one check, finished or still waiting for its AFTER photo, and hands back what it was
+     * so the photos it held can be removed with it. A check that is not there returns null and
+     * changes nothing.
+     */
+    @Synchronized
+    fun deleteSession(id: String): Session? {
+        val removed = db.sessions.firstOrNull { it.id == id } ?: return null
+        db = db.copy(sessions = db.sessions.filterNot { it.id == id })
+        save()
+        return removed
+    }
+
+    /**
+     * Removes an area and every check in it, including one still waiting for its AFTER photo, and
+     * returns those checks so their photos can be removed too.
+     */
+    @Synchronized
+    fun deleteArea(id: String): List<Session> {
+        val removed = db.sessions.filter { it.areaId == id }
+        db = db.copy(
+            areas = db.areas.filterNot { it.id == id },
+            sessions = db.sessions.filterNot { it.areaId == id },
+        )
+        save()
+        return removed
     }
 
     /** Consecutive days (ending today or yesterday) with at least one completed session. */
