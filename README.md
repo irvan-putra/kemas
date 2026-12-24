@@ -10,6 +10,12 @@ Everything happens on the phone. The app has no internet permission, no
 account, no ads, no analytics. Photos never leave the app unless you share
 them yourself.
 
+Anything you add can be deleted again. An area on the home list has a Delete,
+and each check on an area's screen has one too, finished or still waiting for
+its AFTER photo. Both ask first. Deleting removes the photos from the phone as
+well as the record: the BEFORE photo, and the AFTER photo and its change
+overlay when the check had them.
+
 The roadmap is the [Roadmap ideas](#roadmap-ideas): one line per item, each pointing at its issue.
 
 ## Install
