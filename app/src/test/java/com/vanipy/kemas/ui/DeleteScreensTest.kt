@@ -80,14 +80,19 @@ class DeleteScreensTest {
         val area = store.addArea("Kitchen")
         store.createSession(area.id, "/photos/one.jpg")
         store.createSession(area.id, "/photos/two.jpg")
+        // No callback passed: the screen's own default has to be enough to delete with.
         compose.setContent {
-            HomeScreen(store = store, version = 0, onOpenArea = {}, onAreaAdded = {}, onAreaDeleted = {})
+            HomeScreen(store = store, version = 0, onOpenArea = {}, onAreaAdded = {})
         }
 
         compose.onNodeWithText("Delete").performClick()
 
         compose.onNodeWithText("It also deletes its 2 checks and their photos from this phone. This cannot be undone.")
             .assertIsDisplayed()
+
+        compose.onNodeWithText("Delete it").performClick()
+
+        assertTrue(store.areas().isEmpty())
     }
 
     @Test
@@ -147,18 +152,17 @@ class DeleteScreensTest {
         val area = store.addArea("Kitchen")
         val before = photo("before.jpg")
         val session = store.createSession(area.id, before.absolutePath)
-        var changed = 0
+        // No callback passed: the screen's own default has to be enough to delete with.
         compose.setContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 0,
-                onTakeBefore = {}, onTakeAfter = {}, onOpenSession = {}, onChanged = { changed++ },
+                onTakeBefore = {}, onTakeAfter = {}, onOpenSession = {},
             )
         }
 
         compose.onNodeWithText("Delete this check").performClick()
         compose.onNodeWithText("Delete it").performClick()
 
-        assertEquals(1, changed)
         assertNull(store.session(session.id))
         assertFalse(before.exists())
     }
@@ -177,5 +181,28 @@ class DeleteScreensTest {
 
         assertTrue(store.areas().isEmpty())
         compose.onNodeWithText("Delete Kitchen?").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the whole app redraws after a check is deleted from an area`() {
+        val store = store()
+        val photos = tmp.newFolder("photos")
+        val before = photo("before.jpg")
+        val area = store.addArea("Kitchen")
+        val session = store.createSession(area.id, before.absolutePath)
+        store.completeSession(session.id, "/photos/after.jpg", null, 7.5f, null)
+        compose.setContent { App(store = store, photosDir = photos) }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Kitchen").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Delete").performClick()
+        compose.onNodeWithText("Delete it").performClick()
+        compose.waitForIdle()
+
+        assertNull(store.session(session.id))
+        assertFalse(before.exists())
+        compose.onNodeWithText("Visible change: 7.5% of the frame").assertDoesNotExist()
+        compose.onNodeWithText("Start a check - take BEFORE photo").assertIsDisplayed()
     }
 }
