@@ -81,17 +81,16 @@ MEASURES = (
 
 SOURCE_ROOTS = ("app/src/main/java",)
 
-# Two files cannot run on a JVM at all. ModelRunner maps the bundled TensorFlow Lite model and runs
+# One file cannot run on a JVM at all. ModelRunner maps the bundled TensorFlow Lite model and runs
 # it: TFLite ships no desktop library, so every path through it throws UnsatisfiedLinkError before
-# any of the app's own logic runs. CameraBinder hands CameraX its preview and capture use cases:
-# binding a camera needs a camera, and a JVM has none. Both are covered on an emulator by the
-# instrumented tests in app/src/androidTest, which run the real model and press the real shutter in
-# CI. The JVM gate covers everything a JVM can run and names these files as what it does not, so
-# every line is accounted for rather than hidden.
-NATIVE_ONLY = (
-    "com/vanipy/kemas/analysis/ModelRunner.kt",
-    "com/vanipy/kemas/ui/ProcessCameraProviderBinding.kt",
-)
+# any of the app's own logic runs. It is covered on an emulator by the instrumented tests in
+# app/src/androidTest, which run the real model in CI.
+#
+# ProcessCameraProviderBinding used to be named here too. It no longer is: the binding only forwards
+# two calls to CameraX, and Mockito's inline mock maker can build the final, package-private
+# ProcessCameraProvider a JVM cannot construct, so ProcessCameraProviderBindingTest covers it on the
+# JVM. The instrumented capture test still presses the real shutter on a device.
+NATIVE_ONLY = ("com/vanipy/kemas/analysis/ModelRunner.kt",)
 
 
 def native_only(pkg_name, file_name):

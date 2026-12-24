@@ -75,6 +75,9 @@ dependencies {
     implementation("org.tensorflow:tensorflow-lite:2.17.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1") // test-only, not in the APK
+    // CameraX's ProcessCameraProvider is final with a package-private constructor, so the inline
+    // mock maker is the only way a JVM test can hand the binding a provider to forward to.
+    testImplementation("org.mockito:mockito-core:5.14.2") // test-only, not in the APK
     // Compose screens are driven the way a person drives them: find by text, press it.
     testImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("androidx.test.ext:junit:1.2.1")
