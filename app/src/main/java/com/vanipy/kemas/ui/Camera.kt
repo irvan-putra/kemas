@@ -64,6 +64,21 @@ class PhotoSavedCallback(
     }
 }
 
+/**
+ * The shutter. On a phone this hands the capture to CameraX; a JVM test hands it a callback it can
+ * fire itself, because there is no camera to press. The default is the real CameraX call.
+ */
+typealias Shutter = (ImageCapture, File, (String) -> Unit, (String?) -> Unit) -> Unit
+
+val cameraXShutter: Shutter = { capture, photoFile, onCaptured, onError ->
+    val options = ImageCapture.OutputFileOptions.Builder(photoFile).build()
+    capture.takePicture(
+        options,
+        Executors.newSingleThreadExecutor(),
+        PhotoSavedCallback(photoFile, onCaptured, onError),
+    )
+}
+
 @Composable
 fun CaptureScreen(
     title: String,
@@ -71,6 +86,7 @@ fun CaptureScreen(
     photoFile: File,
     onCaptured: (String) -> Unit,
     onCancel: () -> Unit,
+    shutter: Shutter = cameraXShutter,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -146,14 +162,7 @@ fun CaptureScreen(
             }
             Button(
                 enabled = hasPermission,
-                onClick = {
-                    val options = ImageCapture.OutputFileOptions.Builder(photoFile).build()
-                    imageCapture.takePicture(
-                        options,
-                        Executors.newSingleThreadExecutor(),
-                        PhotoSavedCallback(photoFile, onCaptured) { error = it },
-                    )
-                },
+                onClick = { shutter(imageCapture, photoFile, onCaptured) { error = it } },
                 modifier = Modifier.align(Alignment.Center),
             ) {
                 Text("Take photo")

@@ -54,6 +54,30 @@ jobs:
         if: always() && !cancelled()
         run: ./gradlew --no-daemon testDebugUnitTest
 
+      # The coverage gate. tools/coverage-ratchet.py reads the JaCoCo report and
+      # fails the build when a file covers less than it did, or when the suite is
+      # below 100% of any of the four measures. The report task reads
+      # app/build/jacoco-parts/*.exec as well, which is where a split local run
+      # leaves its parts, so a runner measures the same thing a person does.
+      - name: Coverage gate
+        if: always() && !cancelled()
+        run: |
+          ./gradlew --no-daemon :app:jacocoTestReport -x testDebugUnitTest
+          python3 tools/coverage-ratchet.py
+      # The report goes up whether the gate passed or not: a runner's numbers have
+      # differed from a local run by a branch, and without the file there is
+      # nothing to compare.
+      - name: Upload coverage report
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kemas-jacoco-report
+          path: |
+            app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml
+            tools/coverage-baseline.json
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Assemble debug APK
         if: always() && !cancelled()
         run: ./gradlew --no-daemon assembleDebug

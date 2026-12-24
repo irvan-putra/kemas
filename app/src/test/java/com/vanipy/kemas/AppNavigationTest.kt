@@ -173,4 +173,26 @@ class AppNavigationTest {
 
         compose.onNodeWithText("Streak: 1 day").assertIsDisplayed()
     }
+    @Test
+    fun `the after photo can be backed out of, leaving the check open`() {
+        val store = Store(File(tmp.root, "data.json"))
+        val photos = tmp.newFolder("photos")
+        val before = photo("before.png")
+        val area = store.addArea("Desk")
+        val session = store.createSession(area.id, before.absolutePath)
+        setUp(store, photos)
+
+        compose.onNodeWithText("Desk").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Take AFTER photo").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Take the AFTER photo from the same spot").assertIsDisplayed()
+
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Take AFTER photo").assertIsDisplayed()
+        assertEquals("the check is still open", null, store.session(session.id)?.completedAt)
+        assertEquals(1, store.sessionsFor(area.id).size)
+    }
 }

@@ -97,7 +97,7 @@ fun AppSafeArea(
 }
 
 @Composable
-fun App(store: Store, photosDir: File) {
+fun App(store: Store, photosDir: File, shutter: Shutter = cameraXShutter) {
     val stack = remember { mutableStateListOf<Screen>(Screen.Home) }
     // Bumped whenever the store changes so lists re-read.
     var version by remember { mutableIntStateOf(0) }
@@ -134,6 +134,7 @@ fun App(store: Store, photosDir: File) {
             photoFile = File(photosDir, "before-${System.currentTimeMillis()}.jpg"),
             onCaptured = { path -> captureBeforeDone(store, screen.areaId, path, stack) { version++ } },
             onCancel = { stack.removeAt(stack.lastIndex) },
+            shutter = shutter,
         )
         is Screen.CaptureAfter -> {
             val session = store.session(screen.sessionId)
@@ -146,6 +147,7 @@ fun App(store: Store, photosDir: File) {
                     photoFile = File(photosDir, "after-${session.id}.jpg"),
                     onCaptured = { captureAfterDone(session.id, stack) { version++ } },
                     onCancel = { stack.removeAt(stack.lastIndex) },
+                    shutter = shutter,
                 )
             }
         }
