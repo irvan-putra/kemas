@@ -44,9 +44,15 @@ jobs:
           # it and presses the shutter, which is what covers ui/CameraBinder.kt. The emulator takes
           # its cameras on the command line, and these options replace the action's defaults, so the
           # defaults are repeated here.
+          #
+          # emulated, not virtualscene. With virtualscene the app's bind failed every run since at
+          # least 23 Dec ("Camera error: Not bound to a valid Camera [ImageCapture...]"): the scene
+          # camera renders through the GPU, and this job runs headless on swiftshader, so CameraX
+          # was handed a back camera it could not actually open. The plain emulated camera has no
+          # such dependency and is what the binding needs.
           emulator-options: >-
             -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-            -camera-back virtualscene -camera-front none
+            -camera-back emulated -camera-front none
           script: ./gradlew --no-daemon connectedDebugAndroidTest
       - uses: actions/upload-artifact@v4
         if: always()
