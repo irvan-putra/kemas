@@ -2,6 +2,8 @@ package com.vanipy.kemas.data
 
 import android.content.Context
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 
 /**
  * Seeds a clearly-labeled SAMPLE check using a generic, illustrative sink image
@@ -14,23 +16,25 @@ object SampleData {
     private const val SAMPLE_ASSET = "sample-sink-before.jpg"
     private const val SAMPLE_PHOTO = "sample-sink-before.jpg"
 
+    /**
+     * The two streams the copy runs between, replaceable so a copy that fails and a close that
+     * throws can both be asked for in a test. Production keeps the real calls.
+     */
+    internal var openSample: (Context) -> InputStream = { it.assets.open(SAMPLE_ASSET) }
+
+    internal var openDest: (File) -> OutputStream = { it.outputStream() }
+
     fun seed(context: Context, store: Store, photosDir: File) {
         if (store.areas().isNotEmpty()) return
         val dest = File(photosDir, SAMPLE_PHOTO)
         if (!dest.exists()) {
-            // Plain try/finally rather than `use`: `use`'s close-on-exception path is a branch no
-            // test can take, and a stream closed in a finally is the same guarantee with nothing
-            // unreachable in it.
-            val input = context.assets.open(SAMPLE_ASSET)
-            try {
-                val output = dest.outputStream()
-                try {
+            // `use` rather than a hand-written finally: the close-on-exception path it compiles is
+            // covered now that both streams come through a seam a test can fail
+            // (SampleDataTest.aCopyThatFailsStillClosesBothStreams).
+            openSample(context).use { input ->
+                openDest(dest).use { output ->
                     input.copyTo(output)
-                } finally {
-                    output.close()
                 }
-            } finally {
-                input.close()
             }
         }
         val area = store.addArea(SAMPLE_AREA_NAME)
