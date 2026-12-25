@@ -1,5 +1,6 @@
 package com.vanipy.kemas.ui
 
+import com.vanipy.kemas.testing.awaitShown
 import com.vanipy.kemas.testing.pausedSetContent
 import com.vanipy.kemas.testing.press
 import com.vanipy.kemas.testing.settle
@@ -74,22 +75,6 @@ class VerdictCounterTest {
         return store to store.createSession(area.id, photo("before.png").absolutePath)
     }
 
-    /**
-     * Idles and settles until the given text is on screen. The comparison writes the session on a
-     * background dispatcher and the screen recomposes with it afterwards, so the store being
-     * written is not the same thing as the text being composed - this waits on the text.
-     */
-    private fun awaitShown(text: String) {
-        repeat(100) {
-            ShadowLooper.shadowMainLooper().idle()
-            compose.settle()
-            if (compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()) {
-                return
-            }
-            Thread.sleep(20)
-        }
-    }
-
     private fun await(store: Store, id: String): Session {
         repeat(100) {
             ShadowLooper.shadowMainLooper().idle()
@@ -121,7 +106,7 @@ class VerdictCounterTest {
             "the verdict is written down: ${saved.verdict}",
             saved.verdict!!.startsWith("Can't assess this one"),
         )
-        awaitShown("Items detected: none of the tracked object types in either photo.")
+        compose.awaitShown("Items detected: none of the tracked object types in either photo.")
         compose.onNodeWithText("Items detected: none of the tracked object types in either photo.")
             .assertIsDisplayed()
     }

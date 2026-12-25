@@ -1,5 +1,6 @@
 package com.vanipy.kemas.ui
 
+import com.vanipy.kemas.testing.awaitShown
 import com.vanipy.kemas.testing.pausedSetContent
 import com.vanipy.kemas.testing.press
 import com.vanipy.kemas.testing.settle
@@ -268,6 +269,7 @@ class AppCoverageTest {
         compose.runOnUiThread { pending!!.invoke(beforePath) }
         compose.settle(1_500)
 
+        compose.awaitShown("Take AFTER photo")
         compose.onNodeWithText("Take AFTER photo").assertIsDisplayed()
         compose.press("Take AFTER photo")
         compose.settle(1_500)
