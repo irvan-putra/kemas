@@ -145,17 +145,15 @@ class KemasWidgetProvider : AppWidgetProvider() {
 
         private fun bindReal(c: Context, v: RemoteViews, images: WidgetImages) {
             val store = Store(File(c.filesDir, "data.json"))
-            val areas = store.areas()
-            var bestArea: Area? = null
-            var bestSession: Session? = null
-            for (area in areas) {
+            // The newest check across areas, with the area it belongs to. One value, because an
+            // area and its newest check are found together: a separate "area but no check" state
+            // cannot happen, and guarding for it was a branch nothing could take.
+            var best: Pair<Area, Session>? = null
+            for (area in store.areas()) {
                 val latest = store.sessionsFor(area.id).firstOrNull() ?: continue
-                if (bestSession == null || latest.createdAt > bestSession!!.createdAt) {
-                    bestArea = area
-                    bestSession = latest
-                }
+                if (best == null || latest.createdAt > best.second.createdAt) best = area to latest
             }
-            if (bestArea == null || bestSession == null) {
+            val (area, session) = best ?: run {
                 v.setTextViewText(R.id.widget_zone, "No checks yet")
                 v.setTextViewText(R.id.widget_progress_text, "Open kemas to start a before/after check")
                 v.setProgressBar(R.id.widget_progress, 1, 0, false)
@@ -164,15 +162,15 @@ class KemasWidgetProvider : AppWidgetProvider() {
                 v.setTextViewText(R.id.widget_hint, "")
                 return
             }
-            val sessions = store.sessionsFor(bestArea.id)
+            val sessions = store.sessionsFor(area.id)
             val done = sessions.count { it.afterPath != null }
-            v.setTextViewText(R.id.widget_zone, bestArea.name)
+            v.setTextViewText(R.id.widget_zone, area.name)
             v.setTextViewText(R.id.widget_progress_text,
                 "$done of ${sessions.size} check${if (sessions.size == 1) "" else "s"} done - streak ${store.streakDays()} day${if (store.streakDays() == 1) "" else "s"}")
             v.setProgressBar(R.id.widget_progress, sessions.size, done, false)
             v.setViewVisibility(R.id.widget_before, View.VISIBLE)
-            v.setImageViewBitmap(R.id.widget_before, loadScaled(bestSession.beforePath, images))
-            val after = bestSession.afterPath
+            v.setImageViewBitmap(R.id.widget_before, loadScaled(session.beforePath, images))
+            val after = session.afterPath
             if (after == null) {
                 v.setViewVisibility(R.id.widget_after, View.GONE)
                 v.setTextViewText(R.id.widget_hint, "Check in progress - take the AFTER photo")
