@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import com.google.common.util.concurrent.ListenableFuture
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.io.File
 import java.util.concurrent.Executors
@@ -71,6 +72,21 @@ fun CaptureScreen(
     photoFile: File,
     onCaptured: (String) -> Unit,
     onCancel: () -> Unit,
+    shutter: Shutter = cameraXShutter,
+    // Whether the app may use the camera, and whether it should ask. A phone asks Android; a test
+    // answers for itself and asks nothing, because there is no dialog to answer.
+    cameraPermission: (android.content.Context) -> Boolean = { ctx ->
+        ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+    },
+    requestPermission: Boolean = true,
+    // Where the provider comes from. A phone asks CameraX, which completes the future when the
+    // camera is up; a JVM test hands in a future that is already complete, so the callback below
+    // runs for real instead of never. This is the one part of the binding that needs a camera, and
+    // it is the part that is now injected rather than waited for.
+    providerFuture: (android.content.Context) -> ListenableFuture<ProcessCameraProvider> = { ctx ->
+        ProcessCameraProvider.getInstance(ctx)
+    },
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -96,7 +112,7 @@ fun CaptureScreen(
 
     LaunchedEffect(hasPermission) {
         if (!hasPermission) return@LaunchedEffect
-        val future = ProcessCameraProvider.getInstance(context)
+        val future = providerFuture(context)
         future.addListener({
             runCatching {
                 CameraBinder().bind(

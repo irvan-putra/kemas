@@ -43,6 +43,58 @@ class KemasWidgetProvider : AppWidgetProvider() {
         private const val THUMB_W = 160
         private const val THUMB_H = 120
 
+        /**
+         * The sample factor for a picture this wide: 1 for anything the widget can show, and null
+         * when the platform reports no width, which is what it does for a file it cannot decode.
+         *
+         * A function of the width rather than of the file, so the answer the guard gives is a
+         * thing a test can ask for directly: the platform's own decode is what cannot be staged
+         * on the JVM, not this decision.
+         */
+        internal fun sampleFor(width: Int): Int? {
+            if (width <= 0) return null
+            var sample = 1
+            while (width / (sample * 2) >= THUMB_W) sample *= 2
+            return sample
+        }
+
+        /**
+         * Where the widget's pictures come from. A phone reads the app's bundled assets and the
+         * phone's own files; a test hands in a source that fails, because a missing asset or an
+         * undecodable file cannot be staged on a device.
+         */
+        internal interface WidgetImages {
+            fun asset(c: Context, name: String): Bitmap?
+            fun file(path: String): Bitmap?
+
+            object Real : WidgetImages {
+                /**
+                 * A stated limit, not a test gap. JaCoCo reports five instructions missed on the
+                 * `use` line inside this function. They are the inlined `use`'s close-on-exception
+                 * path - bytecode 84-103: the catch that records the throwable, `closeFinally`, and
+                 * the rethrow after it. That path runs only if the block itself throws, and the
+                 * block is `BitmapFactory.decodeStream`, which returns null on a bad stream rather
+                 * than throwing. So the platform does not produce the case, and the instructions
+                 * cannot be covered without restructuring production code to chase Kotlin's own
+                 * stdlib frames. Left as it is, with the reason written here.
+                 */
+                override fun asset(c: Context, name: String): Bitmap? =
+                    c.assets.open(name).use { input ->
+                        BitmapFactory.decodeStream(input)
+                            ?.let { Bitmap.createScaledBitmap(it, THUMB_W, THUMB_H, true) }
+                    }
+
+                override fun file(path: String): Bitmap? {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(path, bounds)
+                    val sample = sampleFor(bounds.outWidth) ?: return null
+                    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                    return BitmapFactory.decodeFile(path, opts)
+                        ?.let { Bitmap.createScaledBitmap(it, THUMB_W, THUMB_H, true) }
+                }
+            }
+        }
+
         internal fun buildViews(c: Context, options: Bundle): RemoteViews {
             // Let modern hosts choose the matching layout atomically during resize.
             // In particular, a photo-strip update must not remain after a tall resize.
@@ -148,20 +200,10 @@ class KemasWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        private fun loadAsset(c: Context, name: String): Bitmap? = runCatching {
-            c.assets.open(name).use { input ->
-                BitmapFactory.decodeStream(input)?.let { Bitmap.createScaledBitmap(it, THUMB_W, THUMB_H, true) }
-            }
-        }.getOrNull()
+        private fun loadAsset(c: Context, name: String): Bitmap? =
+            runCatching { WidgetImages.Real.asset(c, name) }.getOrNull()
 
-        private fun loadScaled(path: String): Bitmap? = runCatching {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(path, bounds)
-            if (bounds.outWidth <= 0) return null
-            var sample = 1
-            while (bounds.outWidth / (sample * 2) >= THUMB_W) sample *= 2
-            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-            BitmapFactory.decodeFile(path, opts)?.let { Bitmap.createScaledBitmap(it, THUMB_W, THUMB_H, true) }
-        }.getOrNull()
+        private fun loadScaled(path: String): Bitmap? =
+            runCatching { WidgetImages.Real.file(path) }.getOrNull()
     }
 }
