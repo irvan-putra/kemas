@@ -51,6 +51,22 @@ class WidgetImagesTest {
     }
 
     @Test
+    fun `a width the platform cannot report has no sample factor, so the widget shows nothing`() {
+        assertNull(
+            "a file the platform cannot decode reports no width, and the widget must not build a bitmap from it",
+            KemasWidgetProvider.sampleFor(0),
+        )
+        assertNull("a negative width is the same answer", KemasWidgetProvider.sampleFor(-1))
+    }
+
+    @Test
+    fun `a picture wider than the thumbnail is sampled down by whole factors of two`() {
+        assertEquals("a picture at the thumbnail width needs no sampling", 1, KemasWidgetProvider.sampleFor(160))
+        assertEquals("twice the width halves once", 2, KemasWidgetProvider.sampleFor(320))
+        assertEquals("four times the width halves twice", 4, KemasWidgetProvider.sampleFor(640))
+    }
+
+    @Test
     fun `a file on the phone is decoded and scaled to the same thumbnail`() {
         val file = tmp.newFile("photo.jpg")
         val bmp = Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888)

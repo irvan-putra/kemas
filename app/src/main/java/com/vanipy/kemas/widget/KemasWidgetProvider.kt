@@ -44,6 +44,21 @@ class KemasWidgetProvider : AppWidgetProvider() {
         private const val THUMB_H = 120
 
         /**
+         * The sample factor for a picture this wide: 1 for anything the widget can show, and null
+         * when the platform reports no width, which is what it does for a file it cannot decode.
+         *
+         * A function of the width rather than of the file, so the answer the guard gives is a
+         * thing a test can ask for directly: the platform's own decode is what cannot be staged
+         * on the JVM, not this decision.
+         */
+        internal fun sampleFor(width: Int): Int? {
+            if (width <= 0) return null
+            var sample = 1
+            while (width / (sample * 2) >= THUMB_W) sample *= 2
+            return sample
+        }
+
+        /**
          * Where the widget's pictures come from. A phone reads the app's bundled assets and the
          * phone's own files; a test hands in a source that fails, because a missing asset or an
          * undecodable file cannot be staged on a device.
@@ -72,9 +87,7 @@ class KemasWidgetProvider : AppWidgetProvider() {
                 override fun file(path: String): Bitmap? {
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     BitmapFactory.decodeFile(path, bounds)
-                    if (bounds.outWidth <= 0) return null
-                    var sample = 1
-                    while (bounds.outWidth / (sample * 2) >= THUMB_W) sample *= 2
+                    val sample = sampleFor(bounds.outWidth) ?: return null
                     val opts = BitmapFactory.Options().apply { inSampleSize = sample }
                     return BitmapFactory.decodeFile(path, opts)
                         ?.let { Bitmap.createScaledBitmap(it, THUMB_W, THUMB_H, true) }

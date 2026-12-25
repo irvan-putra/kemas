@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import com.google.common.util.concurrent.ListenableFuture
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.io.File
 import java.util.concurrent.Executors
@@ -94,6 +95,13 @@ fun CaptureScreen(
             PackageManager.PERMISSION_GRANTED
     },
     requestPermission: Boolean = true,
+    // Where the provider comes from. A phone asks CameraX, which completes the future when the
+    // camera is up; a JVM test hands in a future that is already complete, so the callback below
+    // runs for real instead of never. This is the one part of the binding that needs a camera, and
+    // it is the part that is now injected rather than waited for.
+    providerFuture: (android.content.Context) -> ListenableFuture<ProcessCameraProvider> = { ctx ->
+        ProcessCameraProvider.getInstance(ctx)
+    },
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -109,14 +117,9 @@ fun CaptureScreen(
         if (!hasPermission && requestPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
     }
 
-    // A stated limit, not a test gap: the two lines that call CameraBinder().bind live inside the
-    // listener this future calls back, and the future only completes where CameraX is running - a
-    // phone or an emulator. On a JVM the listener never runs, so no unit test can reach those lines,
-    // and the emulator suite measures behaviour rather than coverage. The failure arm next to them
-    // (onFailure) is reached from the seam in CameraBinderTest instead.
     LaunchedEffect(hasPermission) {
         if (!hasPermission) return@LaunchedEffect
-        val future = ProcessCameraProvider.getInstance(context)
+        val future = providerFuture(context)
         future.addListener({
             runCatching {
                 CameraBinder().bind(
