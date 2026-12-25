@@ -93,14 +93,15 @@ class ScreenDefaultsTest {
     }
 
     @Test
-    fun theVerdictScreenTakesTheBundledCounterWhenTheCallerNamesNone() {
+    fun theVerdictScreenComesUpWithItsBundledCounterWhichThisJvmCannotLoad() {
         val store = store()
         val area = store.addArea("Kitchen")
         val before = File(tmp.root, "before.jpg").apply { writeText("pixels") }
         val session = store.createSession(area.id, before.absolutePath)
 
-        // No makeCounter: the screen's own default is the bundled model, which a JVM cannot load,
-        // so the screen has to say so rather than take the process down with it.
+        // No makeCounter: the screen's own default is the bundled model, which a JVM cannot load.
+        // This asserts the screen comes up and says so - it is not coverage of the counter, which
+        // is the device test's job.
         compose.setContent {
             VerdictScreen(
                 store = store,
