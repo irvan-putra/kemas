@@ -136,4 +136,39 @@ class VerdictScreenTest {
         compose.onNodeWithText("Comparison failed:", substring = true).assertIsDisplayed()
         assertEquals("nothing is marked complete", null, store.session(session.id)!!.completedAt)
     }
+
+    @Test
+    fun `a finished check shows what was already decided for it`() {
+        val store = store()
+        val area = store.addArea("Kitchen")
+        val before = image("before.png") { }
+        val session = store.createSession(area.id, before.absolutePath)
+        store.completeSession(
+            session.id,
+            before.absolutePath,
+            before.absolutePath,
+            12.5f,
+            "Mostly clear - the counter is right",
+            "3 recognizable objects",
+        )
+        var done = 0
+
+        // The check is already complete and an after photo is still being handed over: the screen
+        // must not start a second comparison, and it must show what the first one decided.
+        compose.setContent {
+            VerdictScreen(
+                store = store,
+                photosDir = tmp.root,
+                sessionId = session.id,
+                afterPathPending = before.absolutePath,
+                onDone = { done++ },
+            )
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Mostly clear - the counter is right").assertIsDisplayed()
+        compose.onNodeWithText("3 recognizable objects").assertIsDisplayed()
+        compose.onNodeWithText("Visible change: 12.5% of the frame").assertIsDisplayed()
+        assertEquals("no second comparison was run", 12.5f, store.session(session.id)!!.changedPercent!!, 0.001f)
+    }
 }
