@@ -20,9 +20,8 @@ import java.io.File
  * A finished check whose record carries none of the three measurements: no change percentage, no
  * verdict word, no clutter summary.
  *
- * <p>Every other test hands the screen a check that was measured, so the three "only if there is
- * something to say" lines were never skipped. That is the state a check written by an earlier
- * build of the app is in, and the screen has to show its picture and say nothing else.
+ * <p>Both directions: the three lines appear when the record has them and are absent when it does
+ * not. The absent direction is the state a check written by an earlier build of the app is in.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -73,5 +72,35 @@ class VerdictMissingNumbersTest {
             .assertIsDisplayed()
         compose.onNodeWithText("Visible change", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Counts recognizable objects only", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a measured check says all three things over its picture`() {
+        val before = png("before.png")
+        val after = png("after.png")
+        val overlay = png("overlay.png")
+        val db = File(tmp.root, "db-measured.json")
+        db.writeText(
+            """{"areas":[{"id":"a1","name":"Kitchen","createdAt":1}],"sessions":[""" +
+                """{"id":"s2","areaId":"a1","beforePath":"${before.absolutePath}",""" +
+                """"afterPath":"${after.absolutePath}","overlayPath":"${overlay.absolutePath}",""" +
+                """"completedAt":${System.currentTimeMillis()},"changedPercent":42.5,""" +
+                """"verdict":"TIDY","clutterSummary":"Items detected: 3 to 1"}]}""",
+        )
+        val store = Store(db)
+
+        compose.pausedSetContent {
+            VerdictScreen(
+                store = store,
+                photosDir = tmp.root,
+                sessionId = "s2",
+                afterPathPending = null,
+                onDone = {},
+            )
+        }
+
+        compose.onNodeWithText("Visible change: 42.5% of the frame").assertIsDisplayed()
+        compose.onNodeWithText("TIDY").assertIsDisplayed()
+        compose.onNodeWithText("Items detected: 3 to 1").assertIsDisplayed()
     }
 }
