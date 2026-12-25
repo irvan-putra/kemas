@@ -30,3 +30,41 @@ What a new test should do:
 
 If a test still spins, the fault is in the screen or in the test's model of it,
 not in the clock.
+
+## Measuring one arm without a CI round trip
+
+A full kemas suite is minutes long; a CI round trip is ten or more. Both are
+too slow for the question "did this one test take that one arm?". The report
+task already merges several execution files, so the suite can be run in parts
+and merged locally:
+
+```sh
+# 1. run a batch of test classes; the exec file is overwritten each time
+./gradlew --offline :app:testDebugUnitTest --tests '*AppScreensTest' --tests '*ScreenBranchesTest'
+cp app/build/jacoco/testDebugUnitTest.exec app/build/jacoco-parts/1.exec
+
+# 2. repeat for the next batch, copying to 2.exec, 3.exec, ...
+
+# 3. build the report from the merged parts only, skipping its own test run
+./gradlew --offline :app:jacocoTestReport -x testDebugUnitTest
+```
+
+The `-x testDebugUnitTest` matters: without it the report task runs the whole
+suite again, and the exec file it reads is the last filtered one, not the
+merge. `build/jacoco-parts/` is emptied by a clean, so re-copy after one.
+
+Then read the one line, not the total:
+
+```sh
+python3 - <<'PY'
+import xml.etree.ElementTree as ET
+r = ET.parse('app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml').getroot()
+for pkg in r.findall('package'):
+    for sf in pkg.findall('sourcefile'):
+        if sf.get('name') == 'App.kt':
+            print([(l.get('nr'), l.get('mi'), l.get('mb')) for l in sf.findall('line') if int(l.get('mi')) > 0])
+PY
+```
+
+A test that takes an arm makes that line move or disappear from this list. A
+test that does not is a duplicate, whatever the total says.
