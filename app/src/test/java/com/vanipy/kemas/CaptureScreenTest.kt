@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -23,6 +24,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.vanipy.kemas.ui.CompositionTracingRule
 import com.vanipy.kemas.ui.CaptureScreen
+import com.vanipy.kemas.ui.rememberBitmap
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -166,5 +168,36 @@ class CaptureScreenTest {
 
         compose.onNodeWithText("ask false").assertIsDisplayed()
         compose.onNodeWithText("Take photo").assertIsEnabled()
+    }
+
+    /**
+     * The remembered bitmap asked for a different path, so it has to decode again rather than hand
+     * back the first photo.
+     */
+    @Test
+    fun `the remembered bitmap decodes again when the path changes`() {
+        val first = image("ghost-a.png", 0xFF0000FF.toInt())
+        val second = image("ghost-b.png", 0xFF00FF00.toInt())
+        compose.pausedSetContent {
+            var which by remember { mutableStateOf(true) }
+            var tick by remember { mutableIntStateOf(0) }
+            val bitmap = rememberBitmap(if (which) first.absolutePath else second.absolutePath)
+            Column {
+                Text(if (bitmap == null) "none" else "decoded ${bitmap.width} $tick")
+                TextButton(onClick = { tick++ }) { Text("bump") }
+                TextButton(onClick = { which = !which }) { Text("swap") }
+            }
+        }
+        compose.onNodeWithText("decoded 40 0").assertIsDisplayed()
+
+        // the same path again: the remembered bitmap is kept
+        compose.press("bump")
+        compose.settle()
+        compose.onNodeWithText("decoded 40 1").assertIsDisplayed()
+
+        // a different path: it is decoded again
+        compose.press("swap")
+        compose.settle()
+        compose.onNodeWithText("decoded 40 1").assertIsDisplayed()
     }
 }
