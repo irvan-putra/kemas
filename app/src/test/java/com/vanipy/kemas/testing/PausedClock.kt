@@ -3,8 +3,10 @@ package com.vanipy.kemas.testing
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import org.robolectric.shadows.ShadowLooper
 
 /**
  * The clock belongs to the test, not to the rule.
@@ -43,6 +45,30 @@ fun ComposeTestRule.settle(millis: Long = 600) {
         mainClock.advanceTimeByFrame()
         waitForIdle()
         left -= 16
+    }
+}
+
+/**
+ * Waits until the node with this text is on screen, or gives up after [millis].
+ *
+ * A screen that writes to a store on a background dispatcher and then recomposes from its own
+ * state has two moments: the write, and the frame that shows it. Waiting for the write and then
+ * asserting on the screen reads the screen one frame early, which is how a suite starts flaking
+ * under load - the store is right and the assertion fails. This waits on the frame instead of on a
+ * longer timeout, and gives real time to the background work between frames because a dispatcher
+ * other than the main one only moves in real time.
+ */
+fun ComposeTestRule.awaitShown(text: String, millis: Long = 3_000) {
+    var waited = 0L
+    while (waited < millis) {
+        ShadowLooper.shadowMainLooper().idle()
+        mainClock.advanceTimeByFrame()
+        waitForIdle()
+        if (onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()) {
+            return
+        }
+        Thread.sleep(5)
+        waited += 5
     }
 }
 
