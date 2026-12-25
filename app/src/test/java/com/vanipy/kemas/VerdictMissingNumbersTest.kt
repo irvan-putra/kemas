@@ -1,6 +1,7 @@
 package com.vanipy.kemas
 
 import com.vanipy.kemas.testing.pausedSetContent
+import com.vanipy.kemas.testing.settle
 import android.graphics.Bitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -95,5 +96,35 @@ class VerdictMissingNumbersTest {
         }
 
         compose.onNodeWithText("No comparison available yet.").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a finished check handed an after photo does not compare again`() {
+        // The screen is given an after photo path for a check that is already finished. It has to
+        // leave it alone and show what was stored, rather than start a second comparison over it.
+        val before = png("before.png")
+        val after = png("after.png")
+        val overlay = png("overlay.png")
+        val db = File(tmp.root, "db-done.json")
+        db.writeText(
+            """{"areas":[{"id":"a1","name":"Kitchen","createdAt":1}],"sessions":[""" +
+                """{"id":"s3","areaId":"a1","beforePath":"${before.absolutePath}",""" +
+                """"afterPath":"${after.absolutePath}","overlayPath":"${overlay.absolutePath}",""" +
+                """"completedAt":${System.currentTimeMillis()},"changedPercent":12.5}]}""",
+        )
+        val store = Store(db)
+
+        compose.pausedSetContent {
+            VerdictScreen(
+                store = store,
+                photosDir = tmp.root,
+                sessionId = "s3",
+                afterPathPending = after.absolutePath,
+                onDone = {},
+            )
+        }
+        compose.settle()
+
+        compose.onNodeWithText("Visible change: 12.5% of the frame").assertIsDisplayed()
     }
 }
