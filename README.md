@@ -50,6 +50,10 @@ device-to-device transfer are disabled for app data. The bundled sample is a
 generic, synthetic illustration, not a real photo of any actual place (see
 NOTICE for the licenses, which keep all your rights intact).
 
+## Testing
+
+How the tests are written, and the one rule that keeps the Compose tests from spinning: [docs/testing.md](docs/testing.md).
+
 ## Research notes
 
 - [Small speech and pose model download sizes](docs/research/small-model-sizes-whisper-yolo.md) - host-listed file sizes and configured demo routes; no speed or memory measurements.

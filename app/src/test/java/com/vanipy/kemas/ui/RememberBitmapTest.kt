@@ -1,5 +1,7 @@
 package com.vanipy.kemas.ui
 
+import com.vanipy.kemas.testing.pausedSetContent
+import com.vanipy.kemas.testing.press
 import android.graphics.Bitmap
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.assertIsDisplayed
@@ -33,7 +35,7 @@ class RememberBitmapTest {
     fun `a photo that cannot be decoded leaves the screen with no picture`() {
         val broken = tmp.newFile("broken.jpg").apply { writeText("this is not a photo") }
 
-        compose.setContent {
+        compose.pausedSetContent {
             val bitmap: Bitmap? = rememberBitmap(broken.absolutePath)
             Text(if (bitmap == null) "no picture" else "picture")
         }
@@ -47,7 +49,7 @@ class RememberBitmapTest {
         val bmp = Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888)
         file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
-        compose.setContent {
+        compose.pausedSetContent {
             val bitmap: Bitmap? = rememberBitmap(file.absolutePath)
             Text(if (bitmap == null) "no picture" else "picture")
         }
@@ -57,7 +59,7 @@ class RememberBitmapTest {
 
     @Test
     fun `no path at all is no picture`() {
-        compose.setContent {
+        compose.pausedSetContent {
             val bitmap: Bitmap? = rememberBitmap(null)
             Text(if (bitmap == null) "no picture" else "picture")
         }

@@ -1,5 +1,8 @@
 package com.vanipy.kemas.ui
 
+import com.vanipy.kemas.testing.pausedSetContent
+import com.vanipy.kemas.testing.press
+import com.vanipy.kemas.testing.settle
 import android.Manifest
 import android.graphics.Bitmap
 import androidx.compose.material3.Text
@@ -52,8 +55,8 @@ class AppCoverageTest {
         val session = store.createSession(area.id, photo("before.png").absolutePath)
         store.completeSession(session.id, photo("after.png").absolutePath, null, 12.5f, "Better")
 
-        compose.setContent { App(store = store, photosDir = tmp.newFolder("photos")) }
-        compose.waitForIdle()
+        compose.pausedSetContent { App(store = store, photosDir = tmp.newFolder("photos")) }
+        compose.settle(1_500)
 
         compose.onNodeWithText("Streak: 1 day").assertIsDisplayed()
     }
@@ -62,15 +65,15 @@ class AppCoverageTest {
     fun `the widget demo switch turns the banner on and back off`() {
         val store = Store(File(tmp.root, "data.json"))
         val photos = tmp.newFolder("photos")
-        compose.setContent { App(store = store, photosDir = photos) }
-        compose.waitForIdle()
+        compose.pausedSetContent { App(store = store, photosDir = photos) }
+        compose.settle(1_500)
 
-        compose.onNodeWithText("Widget demo data: OFF - tap to show a made-up zone").performClick()
-        compose.waitForIdle()
+        compose.press("Widget demo data: OFF - tap to show a made-up zone")
+        compose.settle(1_500)
         compose.onNodeWithText("Widget demo data: ON (made-up) - tap to switch back").assertIsDisplayed()
 
-        compose.onNodeWithText("Widget demo data: ON (made-up) - tap to switch back").performClick()
-        compose.waitForIdle()
+        compose.press("Widget demo data: ON (made-up) - tap to switch back")
+        compose.settle(1_500)
         compose.onNodeWithText("Widget demo data: OFF - tap to show a made-up zone").assertIsDisplayed()
     }
 
@@ -78,11 +81,11 @@ class AppCoverageTest {
     fun `a blank area name is not added`() {
         val store = Store(File(tmp.root, "data.json"))
         val photos = tmp.newFolder("photos")
-        compose.setContent { App(store = store, photosDir = photos) }
-        compose.waitForIdle()
+        compose.pausedSetContent { App(store = store, photosDir = photos) }
+        compose.settle(1_500)
 
-        compose.onNodeWithText("Add").performClick()
-        compose.waitForIdle()
+        compose.press("Add")
+        compose.settle(1_500)
 
         assertTrue("no area was added", store.areas().isEmpty())
     }
@@ -93,25 +96,25 @@ class AppCoverageTest {
         val area = store.addArea("Desk")
         store.createSession(area.id, photo("sample.png").absolutePath, sample = true)
         val photos = tmp.newFolder("photos")
-        compose.setContent { App(store = store, photosDir = photos) }
-        compose.waitForIdle()
+        compose.pausedSetContent { App(store = store, photosDir = photos) }
+        compose.settle(1_500)
 
-        compose.onNodeWithText("Desk").performClick()
-        compose.waitForIdle()
+        compose.press("Desk")
+        compose.settle(1_500)
         compose.onNodeWithText("Sample check").assertIsDisplayed()
 
-        compose.onNodeWithText("Take AFTER photo").performClick()
-        compose.waitForIdle()
+        compose.press("Take AFTER photo")
+        compose.settle(1_500)
         compose.onNodeWithText("Use the sample BEFORE photo?").assertIsDisplayed()
 
-        compose.onNodeWithText("Cancel").performClick()
-        compose.waitForIdle()
+        compose.press("Cancel")
+        compose.settle(1_500)
         compose.onNodeWithText("Sample check").assertIsDisplayed()
 
-        compose.onNodeWithText("Take AFTER photo").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Use sample").performClick()
-        compose.waitForIdle()
+        compose.press("Take AFTER photo")
+        compose.settle(1_500)
+        compose.press("Use sample")
+        compose.settle(1_500)
         compose.onNodeWithText("Take the AFTER photo from the same spot").assertIsDisplayed()
     }
 
@@ -122,19 +125,19 @@ class AppCoverageTest {
         val session = store.createSession(area.id, photo("before.png").absolutePath)
         store.completeSession(session.id, photo("after.png").absolutePath, null, 7.5f, "Better")
         val photos = tmp.newFolder("photos")
-        compose.setContent { App(store = store, photosDir = photos) }
-        compose.waitForIdle()
+        compose.pausedSetContent { App(store = store, photosDir = photos) }
+        compose.settle(1_500)
 
-        compose.onNodeWithText("Desk").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Visible change: 7.5% of the frame").performClick()
-        compose.waitForIdle()
+        compose.press("Desk")
+        compose.settle(1_500)
+        compose.press("Visible change: 7.5% of the frame")
+        compose.settle(1_500)
 
         compose.onNodeWithText("Result").assertIsDisplayed()
         compose.onNodeWithText("No comparison available yet.").assertIsDisplayed()
 
-        compose.onNodeWithText("Done").performClick()
-        compose.waitForIdle()
+        compose.press("Done")
+        compose.settle(1_500)
         compose.onNodeWithText("History").assertIsDisplayed()
     }
 
@@ -161,25 +164,25 @@ class AppCoverageTest {
     fun `the sample dialog confirms and dismisses`() {
         var confirmed = 0
         var dismissed = 0
-        compose.setContent {
+        compose.pausedSetContent {
             SampleConfirmDialog(onConfirm = { confirmed++ }, onDismiss = { dismissed++ })
         }
-        compose.waitForIdle()
+        compose.settle(1_500)
 
-        compose.onNodeWithText("Use sample").performClick()
-        compose.waitForIdle()
+        compose.press("Use sample")
+        compose.settle(1_500)
         assertEquals(1, confirmed)
         assertEquals(0, dismissed)
 
-        compose.onNodeWithText("Cancel").performClick()
-        compose.waitForIdle()
+        compose.press("Cancel")
+        compose.settle(1_500)
         assertEquals(1, dismissed)
     }
 
     @Test
     fun `the safe area shows its content`() {
-        compose.setContent { AppSafeArea { Text("inside") } }
-        compose.waitForIdle()
+        compose.pausedSetContent { AppSafeArea { Text("inside") } }
+        compose.settle(1_500)
         compose.onNodeWithText("inside").assertIsDisplayed()
     }
 
@@ -198,7 +201,7 @@ class AppCoverageTest {
         val session = store.createSession(area.id, photo("before.png").absolutePath)
         val photos = tmp.newFolder("photos")
 
-        compose.setContent {
+        compose.pausedSetContent {
             VerdictScreen(
                 store = store,
                 photosDir = photos,
@@ -207,7 +210,7 @@ class AppCoverageTest {
                 onDone = {},
             )
         }
-        compose.waitForIdle()
+        compose.settle(1_500)
 
         compose.onNodeWithText("Result").assertIsDisplayed()
         compose.onNodeWithText("No comparison available yet.").assertIsDisplayed()
@@ -222,7 +225,7 @@ class AppCoverageTest {
         val photos = tmp.newFolder("photos")
         val pending = photo("after-pending.png")
 
-        compose.setContent {
+        compose.pausedSetContent {
             VerdictScreen(
                 store = store,
                 photosDir = photos,
@@ -231,7 +234,7 @@ class AppCoverageTest {
                 onDone = {},
             )
         }
-        compose.waitForIdle()
+        compose.settle(1_500)
 
         compose.onNodeWithText("Result").assertIsDisplayed()
         compose.onNodeWithText("No comparison available yet.").assertIsDisplayed()
@@ -246,38 +249,38 @@ class AppCoverageTest {
         val photos = tmp.newFolder("photos")
         var pending: ((String) -> Unit)? = null
 
-        compose.setContent {
+        compose.pausedSetContent {
             App(
                 store = store,
                 photosDir = photos,
                 shutter = { _, _, onCaptured, _ -> pending = onCaptured },
             )
         }
-        compose.waitForIdle()
+        compose.settle(1_500)
 
-        compose.onNodeWithText("Desk").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Start a check - take BEFORE photo").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Take photo").performClick()
-        compose.waitForIdle()
+        compose.press("Desk")
+        compose.settle(1_500)
+        compose.press("Start a check - take BEFORE photo")
+        compose.settle(1_500)
+        compose.press("Take photo")
+        compose.settle(1_500)
         val beforePath = photo("before.png").absolutePath
-        compose.runOnIdle { pending!!.invoke(beforePath) }
-        compose.waitForIdle()
+        compose.runOnUiThread { pending!!.invoke(beforePath) }
+        compose.settle(1_500)
 
         compose.onNodeWithText("Take AFTER photo").assertIsDisplayed()
-        compose.onNodeWithText("Take AFTER photo").performClick()
-        compose.waitForIdle()
+        compose.press("Take AFTER photo")
+        compose.settle(1_500)
         compose.onNodeWithText("Take the AFTER photo from the same spot").assertIsDisplayed()
-        compose.onNodeWithText("Take photo").performClick()
-        compose.waitForIdle()
+        compose.press("Take photo")
+        compose.settle(1_500)
         // The screen names the after photo after the session, so hand it exactly that path: the
         // result screen then finds the photo on disk instead of waiting for it.
         val sessionId = store.sessionsFor(area.id).single().id
         val afterPath = File(photos, "after-$sessionId.jpg")
         photo("after.png").copyTo(afterPath)
-        compose.runOnIdle { pending!!.invoke(afterPath.absolutePath) }
-        compose.waitForIdle()
+        compose.runOnUiThread { pending!!.invoke(afterPath.absolutePath) }
+        compose.settle(1_500)
 
         compose.onNodeWithText("Result").assertIsDisplayed()
         assertEquals(1, store.sessionsFor(area.id).size)
@@ -301,7 +304,7 @@ class AppCoverageTest {
             "Items detected: 3 before -> 1 after (cup: 3 -> 1)",
         )
 
-        compose.setContent {
+        compose.pausedSetContent {
             VerdictScreen(
                 store = store,
                 photosDir = photos,
@@ -310,7 +313,7 @@ class AppCoverageTest {
                 onDone = {},
             )
         }
-        compose.waitForIdle()
+        compose.settle(1_500)
 
         compose.onNodeWithText("Visible change: 4.0% of the frame").assertIsDisplayed()
         compose.onNodeWithText("Looks better than before.").assertIsDisplayed()
@@ -325,7 +328,7 @@ class AppCoverageTest {
         val missingDir = File(tmp.root, "no-such-photos")
         val after = photo("after.png")
 
-        compose.setContent {
+        compose.pausedSetContent {
             VerdictScreen(
                 store = store,
                 photosDir = missingDir,
@@ -334,10 +337,10 @@ class AppCoverageTest {
                 onDone = {},
             )
         }
-        compose.waitForIdle()
+        compose.settle(1_500)
         repeat(40) {
             androidx.compose.ui.test.junit4.ComposeTestRule::class
-            compose.waitForIdle()
+            compose.settle(1_500)
             Thread.sleep(50)
         }
 
@@ -361,7 +364,7 @@ class AppCoverageTest {
             null,
         )
 
-        compose.setContent {
+        compose.pausedSetContent {
             VerdictScreen(
                 store = store,
                 photosDir = photos,
@@ -370,7 +373,7 @@ class AppCoverageTest {
                 onDone = {},
             )
         }
-        compose.waitForIdle()
+        compose.settle(1_500)
 
         compose.onNodeWithText("Hard to tell from these two.").assertIsDisplayed()
         compose.onNodeWithText("Visible change: 6.0% of the frame").assertIsDisplayed()
@@ -382,7 +385,7 @@ class AppCoverageTest {
         val photos = tmp.newFolder("photos")
         val after = photo("after.png")
 
-        compose.setContent {
+        compose.pausedSetContent {
             VerdictScreen(
                 store = store,
                 photosDir = photos,
@@ -391,7 +394,7 @@ class AppCoverageTest {
                 onDone = {},
             )
         }
-        compose.waitForIdle()
+        compose.settle(1_500)
 
         compose.onNodeWithText("Result").assertIsDisplayed()
         compose.onNodeWithText("No comparison available yet.").assertIsDisplayed()

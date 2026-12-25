@@ -1,5 +1,7 @@
 package com.vanipy.kemas.ui
 
+import com.vanipy.kemas.testing.pausedSetContent
+import com.vanipy.kemas.testing.press
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -41,7 +43,7 @@ class ScreenBranchesTest {
         store.completeSession(session.id, photo("after.jpg").absolutePath, null, 3f, null)
 
         compose.mainClock.autoAdvance = false
-        compose.setContent {
+        compose.pausedSetContent {
             HomeScreen(store = store, version = 1, onOpenArea = {}, onAreaAdded = {})
         }
         compose.mainClock.advanceTimeByFrame()
@@ -59,12 +61,12 @@ class ScreenBranchesTest {
         }
 
         compose.mainClock.autoAdvance = false
-        compose.setContent {
+        compose.pausedSetContent {
             HomeScreen(store = store, version = 1, onOpenArea = {}, onAreaAdded = {})
         }
         compose.mainClock.advanceTimeByFrame()
 
-        compose.onNodeWithText("Delete").performClick()
+        compose.press("Delete")
         compose.mainClock.advanceTimeBy(500)
 
         compose.onNodeWithText(
@@ -80,7 +82,7 @@ class ScreenBranchesTest {
         var taken = 0
 
         compose.mainClock.autoAdvance = false
-        compose.setContent {
+        compose.pausedSetContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 1,
                 onTakeBefore = {}, onTakeAfter = { taken++ }, onOpenSession = {},
@@ -88,13 +90,13 @@ class ScreenBranchesTest {
         }
         compose.mainClock.advanceTimeByFrame()
 
-        compose.onNodeWithText("Take AFTER photo").performClick()
+        compose.press("Take AFTER photo")
         compose.mainClock.advanceTimeByFrame()
 
         compose.onNodeWithText("Use the sample BEFORE photo?").assertIsDisplayed()
         assertEquals("nothing is taken before the question is answered", 0, taken)
 
-        compose.onNodeWithText("Use sample").performClick()
+        compose.press("Use sample")
         compose.mainClock.advanceTimeByFrame()
 
         assertEquals("the answer takes the photo", 1, taken)
@@ -108,7 +110,7 @@ class ScreenBranchesTest {
         store.completeSession(session.id, photo("after.jpg").absolutePath, null, 4.5f, null)
 
         compose.mainClock.autoAdvance = false
-        compose.setContent {
+        compose.pausedSetContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 1,
                 onTakeBefore = {}, onTakeAfter = {}, onOpenSession = {},

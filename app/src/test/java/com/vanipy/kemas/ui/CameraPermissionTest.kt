@@ -1,5 +1,8 @@
 package com.vanipy.kemas.ui
 
+import com.vanipy.kemas.testing.pausedSetContent
+import com.vanipy.kemas.testing.press
+import com.vanipy.kemas.testing.settle
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -31,7 +34,7 @@ class CameraPermissionTest {
     fun `without permission the shutter stays shut`() {
         val photo = File(tmp.root, "before.jpg")
 
-        compose.setContent {
+        compose.pausedSetContent {
             CaptureScreen(
                 title = "Take the BEFORE photo",
                 ghostPath = null,
@@ -42,7 +45,7 @@ class CameraPermissionTest {
                 requestPermission = false,
             )
         }
-        compose.waitForIdle()
+        compose.settle()
 
         compose.onNodeWithText("Take the BEFORE photo").assertIsDisplayed()
         compose.onNodeWithText("Take photo").assertIsNotEnabled()

@@ -1,5 +1,8 @@
 package com.vanipy.kemas.ui
 
+import com.vanipy.kemas.testing.pausedSetContent
+import com.vanipy.kemas.testing.press
+import com.vanipy.kemas.testing.settle
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.ui.test.assertIsDisplayed
@@ -73,7 +76,7 @@ class VerdictCounterTest {
     private fun await(store: Store, id: String): Session {
         repeat(100) {
             ShadowLooper.shadowMainLooper().idle()
-            compose.waitForIdle()
+            compose.settle()
             val now = store.session(id)!!
             if (now.completedAt != null) return now
             Thread.sleep(50)
@@ -87,7 +90,7 @@ class VerdictCounterTest {
         val after = photo("after.png")
         val make: (Context) -> ClutterCounter = { ClutterCounter(it, QuietModel()) }
 
-        compose.setContent {
+        compose.pausedSetContent {
             VerdictScreen(store, tmp.newFolder("photos"), session.id, after.absolutePath, {}, make)
         }
         val saved = await(store, session.id)
@@ -111,7 +114,7 @@ class VerdictCounterTest {
         val after = photo("after.png")
         val make: (Context) -> ClutterCounter = { ClutterCounter(it, BrokenModel()) }
 
-        compose.setContent {
+        compose.pausedSetContent {
             VerdictScreen(store, tmp.newFolder("photos"), session.id, after.absolutePath, {}, make)
         }
         val saved = await(store, session.id)

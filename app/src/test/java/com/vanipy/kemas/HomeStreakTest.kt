@@ -1,5 +1,7 @@
 package com.vanipy.kemas
 
+import com.vanipy.kemas.testing.pausedSetContent
+import com.vanipy.kemas.testing.press
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -44,7 +46,7 @@ class HomeStreakTest {
         val store = store()
         finishOneCheckToday(store)
 
-        compose.setContent { HomeScreen(store = store, version = 1, onOpenArea = {}, onAreaAdded = {}) }
+        compose.pausedSetContent { HomeScreen(store = store, version = 1, onOpenArea = {}, onAreaAdded = {}) }
 
         compose.onNodeWithText("Streak: 1 day").assertIsDisplayed()
     }

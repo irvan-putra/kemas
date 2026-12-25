@@ -1,5 +1,8 @@
 package com.vanipy.kemas
 
+import com.vanipy.kemas.testing.pausedSetContent
+import com.vanipy.kemas.testing.press
+import com.vanipy.kemas.testing.settle
 import android.Manifest
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -34,12 +37,12 @@ class CameraUnavailableTest {
     @Test
     fun `a camera that will not open is reported instead of a blank viewfinder`() {
         Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.CAMERA)
-        compose.setContent {
+        compose.pausedSetContent {
             CaptureScreen("Take the BEFORE photo", null, File(tmp.root, "x.jpg"), {}, {})
         }
         repeat(20) {
             ShadowLooper.shadowMainLooper().idle()
-            compose.waitForIdle()
+            compose.settle()
             Thread.sleep(50)
         }
         compose.onNodeWithText("Camera error:", substring = true).assertIsDisplayed()

@@ -1,5 +1,7 @@
 package com.vanipy.kemas
 
+import com.vanipy.kemas.testing.pausedSetContent
+import com.vanipy.kemas.testing.press
 import android.Manifest
 import android.graphics.Bitmap
 import androidx.compose.ui.test.assertIsDisplayed
@@ -48,7 +50,7 @@ class CaptureScreenTest {
     fun `without permission it asks for the camera and cannot take a photo`() {
         val photo = File(tmp.root, "before.jpg")
         var cancelled = 0
-        compose.setContent {
+        compose.pausedSetContent {
             CaptureScreen(
                 title = "Take the BEFORE photo",
                 ghostPath = null,
@@ -63,7 +65,7 @@ class CaptureScreenTest {
         compose.onNodeWithText("Grant permission").assertIsDisplayed()
         compose.onNodeWithText("Take photo").assertIsNotEnabled()
 
-        compose.onNodeWithText("Cancel").performClick()
+        compose.press("Cancel")
         assertEquals(1, cancelled)
     }
 
@@ -71,7 +73,7 @@ class CaptureScreenTest {
     fun `with permission the shutter is available`() {
         Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.CAMERA)
         val photo = File(tmp.root, "before.jpg")
-        compose.setContent {
+        compose.pausedSetContent {
             CaptureScreen(
                 title = "Take the BEFORE photo",
                 ghostPath = null,
@@ -88,7 +90,7 @@ class CaptureScreenTest {
     fun `the before photo is shown faintly behind the viewfinder`() {
         Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.CAMERA)
         val ghost = image("ghost.png", 0xFF3366CC.toInt())
-        compose.setContent {
+        compose.pausedSetContent {
             CaptureScreen(
                 title = "Take the AFTER photo from the same spot",
                 ghostPath = ghost.absolutePath,
@@ -104,7 +106,7 @@ class CaptureScreenTest {
     @Test
     fun `a photo path that is not a photo leaves no overlay`() {
         Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.CAMERA)
-        compose.setContent {
+        compose.pausedSetContent {
             CaptureScreen(
                 title = "Take the AFTER photo from the same spot",
                 ghostPath = File(tmp.root, "missing.png").absolutePath,

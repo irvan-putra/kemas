@@ -1,5 +1,8 @@
 package com.vanipy.kemas.ui
 
+import com.vanipy.kemas.testing.pausedSetContent
+import com.vanipy.kemas.testing.press
+import com.vanipy.kemas.testing.settle
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -38,15 +41,15 @@ class DeleteScreensTest {
         val store = store()
         store.addArea("Kitchen")
         var deleted = 0
-        compose.setContent {
+        compose.pausedSetContent {
             HomeScreen(store = store, version = 0, onOpenArea = {}, onAreaAdded = {}, onAreaDeleted = { deleted++ })
         }
 
-        compose.onNodeWithText("Delete").performClick()
+        compose.press("Delete")
 
         compose.onNodeWithText("Delete Kitchen?").assertIsDisplayed()
         compose.onNodeWithText("It has no checks yet. Deleting it cannot be undone.").assertIsDisplayed()
-        compose.onNodeWithText("Cancel").performClick()
+        compose.press("Cancel")
 
         assertEquals(0, deleted)
         assertEquals(listOf("Kitchen"), store.areas().map { it.name })
@@ -59,14 +62,14 @@ class DeleteScreensTest {
         val before = photo("before.jpg")
         val session = store.createSession(area.id, before.absolutePath)
         var deleted = 0
-        compose.setContent {
+        compose.pausedSetContent {
             HomeScreen(store = store, version = 0, onOpenArea = {}, onAreaAdded = {}, onAreaDeleted = { deleted++ })
         }
 
-        compose.onNodeWithText("Delete").performClick()
+        compose.press("Delete")
         compose.onNodeWithText("It also deletes its 1 check and its photos from this phone. This cannot be undone.")
             .assertIsDisplayed()
-        compose.onNodeWithText("Delete it").performClick()
+        compose.press("Delete it")
 
         assertEquals(1, deleted)
         assertTrue("the area is gone", store.areas().isEmpty())
@@ -81,16 +84,16 @@ class DeleteScreensTest {
         store.createSession(area.id, "/photos/one.jpg")
         store.createSession(area.id, "/photos/two.jpg")
         // No callback passed: the screen's own default has to be enough to delete with.
-        compose.setContent {
+        compose.pausedSetContent {
             HomeScreen(store = store, version = 0, onOpenArea = {}, onAreaAdded = {})
         }
 
-        compose.onNodeWithText("Delete").performClick()
+        compose.press("Delete")
 
         compose.onNodeWithText("It also deletes its 2 checks and their photos from this phone. This cannot be undone.")
             .assertIsDisplayed()
 
-        compose.onNodeWithText("Delete it").performClick()
+        compose.press("Delete it")
 
         assertTrue(store.areas().isEmpty())
     }
@@ -105,7 +108,7 @@ class DeleteScreensTest {
         store.completeSession(session.id, after.absolutePath, null, 12.5f, null)
         var changed = 0
         compose.mainClock.autoAdvance = false
-        compose.setContent {
+        compose.pausedSetContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 0,
                 onTakeBefore = {}, onTakeAfter = {}, onOpenSession = {}, onChanged = { changed++ },
@@ -113,12 +116,12 @@ class DeleteScreensTest {
         }
         compose.mainClock.advanceTimeByFrame()
 
-        compose.onNodeWithText("Delete").performClick()
+        compose.press("Delete")
         compose.mainClock.advanceTimeByFrame()
         compose.onNodeWithText("Delete this check?").assertIsDisplayed()
         compose.onNodeWithText("Its photos are deleted from this phone with it. This cannot be undone.")
             .assertIsDisplayed()
-        compose.onNodeWithText("Delete it").performClick()
+        compose.press("Delete it")
 
         assertEquals(1, changed)
         assertNull(store.session(session.id))
@@ -135,7 +138,7 @@ class DeleteScreensTest {
         store.completeSession(session.id, "/photos/after.jpg", null, 4f, null)
         var changed = 0
         compose.mainClock.autoAdvance = false
-        compose.setContent {
+        compose.pausedSetContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 0,
                 onTakeBefore = {}, onTakeAfter = {}, onOpenSession = {}, onChanged = { changed++ },
@@ -143,9 +146,9 @@ class DeleteScreensTest {
         }
         compose.mainClock.advanceTimeByFrame()
 
-        compose.onNodeWithText("Delete").performClick()
+        compose.press("Delete")
         compose.mainClock.advanceTimeByFrame()
-        compose.onNodeWithText("Cancel").performClick()
+        compose.press("Cancel")
         compose.mainClock.advanceTimeBy(1_000)
 
         assertEquals(0, changed)
@@ -163,7 +166,7 @@ class DeleteScreensTest {
         // decide whether this test can press a button.
         compose.mainClock.autoAdvance = false
         // No callback passed: the screen's own default has to be enough to delete with.
-        compose.setContent {
+        compose.pausedSetContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 0,
                 onTakeBefore = {}, onTakeAfter = {}, onOpenSession = {},
@@ -171,9 +174,9 @@ class DeleteScreensTest {
         }
         compose.mainClock.advanceTimeByFrame()
 
-        compose.onNodeWithText("Delete this check").performClick()
+        compose.press("Delete this check")
         compose.mainClock.advanceTimeByFrame()
-        compose.onNodeWithText("Delete it").performClick()
+        compose.press("Delete it")
         compose.mainClock.advanceTimeBy(1_000)
 
         assertNull(store.session(session.id))
@@ -185,12 +188,12 @@ class DeleteScreensTest {
         val store = store()
         val photos = tmp.newFolder("photos")
         store.addArea("Kitchen")
-        compose.setContent { App(store = store, photosDir = photos) }
-        compose.waitForIdle()
+        compose.pausedSetContent { App(store = store, photosDir = photos) }
+        compose.settle()
 
-        compose.onNodeWithText("Delete").performClick()
-        compose.onNodeWithText("Delete it").performClick()
-        compose.waitForIdle()
+        compose.press("Delete")
+        compose.press("Delete it")
+        compose.settle()
 
         assertTrue(store.areas().isEmpty())
         compose.onNodeWithText("Delete Kitchen?").assertDoesNotExist()
@@ -204,14 +207,14 @@ class DeleteScreensTest {
         val area = store.addArea("Kitchen")
         val session = store.createSession(area.id, before.absolutePath)
         store.completeSession(session.id, "/photos/after.jpg", null, 7.5f, null)
-        compose.setContent { App(store = store, photosDir = photos) }
-        compose.waitForIdle()
+        compose.pausedSetContent { App(store = store, photosDir = photos) }
+        compose.settle()
 
-        compose.onNodeWithText("Kitchen").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Delete").performClick()
-        compose.onNodeWithText("Delete it").performClick()
-        compose.waitForIdle()
+        compose.press("Kitchen")
+        compose.settle()
+        compose.press("Delete")
+        compose.press("Delete it")
+        compose.settle()
 
         assertNull(store.session(session.id))
         assertFalse(before.exists())

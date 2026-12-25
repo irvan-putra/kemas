@@ -1,5 +1,8 @@
 package com.vanipy.kemas
 
+import com.vanipy.kemas.testing.pausedSetContent
+import com.vanipy.kemas.testing.press
+import com.vanipy.kemas.testing.settle
 import android.graphics.Bitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
@@ -45,8 +48,8 @@ class AppNavigationTest {
     }
 
     private fun setUp(store: Store, photos: File) {
-        compose.setContent { App(store = store, photosDir = photos) }
-        compose.waitForIdle()
+        compose.pausedSetContent { App(store = store, photosDir = photos) }
+        compose.settle()
     }
 
     @Test
@@ -57,19 +60,19 @@ class AppNavigationTest {
 
         compose.onNodeWithText("kemas").assertIsDisplayed()
         compose.onNode(hasSetTextAction()).performTextInput("Desk")
-        compose.onNodeWithText("Add").performClick()
-        compose.waitForIdle()
+        compose.press("Add")
+        compose.settle()
         compose.onNodeWithText("Desk").assertIsDisplayed()
         assertEquals("Desk", store.areas().single().name)
 
-        compose.onNodeWithText("Desk").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Start a check - take BEFORE photo").performClick()
-        compose.waitForIdle()
+        compose.press("Desk")
+        compose.settle()
+        compose.press("Start a check - take BEFORE photo")
+        compose.settle()
         compose.onNodeWithText("Take the BEFORE photo").assertIsDisplayed()
 
-        compose.onNodeWithText("Cancel").performClick()
-        compose.waitForIdle()
+        compose.press("Cancel")
+        compose.settle()
         compose.onNodeWithText("Start a check - take BEFORE photo").assertIsDisplayed()
         assertTrue("no session was created", store.sessionsFor(store.areas().single().id).isEmpty())
     }
@@ -83,10 +86,10 @@ class AppNavigationTest {
         store.createSession(area.id, before.absolutePath)
         setUp(store, photos)
 
-        compose.onNodeWithText("Desk").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Take AFTER photo").performClick()
-        compose.waitForIdle()
+        compose.press("Desk")
+        compose.settle()
+        compose.press("Take AFTER photo")
+        compose.settle()
         compose.onNodeWithText("Take the AFTER photo from the same spot").assertIsDisplayed()
     }
 
@@ -99,21 +102,21 @@ class AppNavigationTest {
         store.createSession(area.id, before.absolutePath, sample = true)
         setUp(store, photos)
 
-        compose.onNodeWithText("Kitchen sink (sample)").performClick()
-        compose.waitForIdle()
+        compose.press("Kitchen sink (sample)")
+        compose.settle()
         compose.onNodeWithText("Sample check").assertIsDisplayed()
-        compose.onNodeWithText("Take AFTER photo").performClick()
-        compose.waitForIdle()
+        compose.press("Take AFTER photo")
+        compose.settle()
         compose.onNodeWithText("Use the sample BEFORE photo?").assertIsDisplayed()
 
-        compose.onNodeWithText("Cancel").performClick()
-        compose.waitForIdle()
+        compose.press("Cancel")
+        compose.settle()
         compose.onNodeWithText("Use the sample BEFORE photo?").assertDoesNotExist()
 
-        compose.onNodeWithText("Take AFTER photo").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Use sample").performClick()
-        compose.waitForIdle()
+        compose.press("Take AFTER photo")
+        compose.settle()
+        compose.press("Use sample")
+        compose.settle()
         compose.onNodeWithText("Take the AFTER photo from the same spot").assertIsDisplayed()
     }
 
@@ -128,16 +131,16 @@ class AppNavigationTest {
         store.completeSession(session.id, after.absolutePath, null, 12.5f, null, null)
         setUp(store, photos)
 
-        compose.onNodeWithText("Desk").performClick()
-        compose.waitForIdle()
+        compose.press("Desk")
+        compose.settle()
         compose.onNodeWithText("History").assertIsDisplayed()
-        compose.onNodeWithText("Visible change: 12.5% of the frame").performClick()
-        compose.waitForIdle()
+        compose.press("Visible change: 12.5% of the frame")
+        compose.settle()
         compose.onNodeWithText("Result").assertIsDisplayed()
         compose.onNodeWithText("No comparison available yet.").assertIsDisplayed()
 
-        compose.onNodeWithText("Done").performClick()
-        compose.waitForIdle()
+        compose.press("Done")
+        compose.settle()
         compose.onNodeWithText("History").assertIsDisplayed()
     }
 
@@ -147,14 +150,14 @@ class AppNavigationTest {
         val photos = tmp.newFolder("photos")
         setUp(store, photos)
 
-        compose.onNodeWithText("Widget demo data: OFF - tap to show a made-up zone").performClick()
-        compose.waitForIdle()
+        compose.press("Widget demo data: OFF - tap to show a made-up zone")
+        compose.settle()
         compose.onNodeWithText(
             "DEMO - the widget shows a made-up zone with generic photos, not your real checks"
         ).assertIsDisplayed()
 
-        compose.onNodeWithText("Widget demo data: ON (made-up) - tap to switch back").performClick()
-        compose.waitForIdle()
+        compose.press("Widget demo data: ON (made-up) - tap to switch back")
+        compose.settle()
         compose.onNodeWithText(
             "DEMO - the widget shows a made-up zone with generic photos, not your real checks"
         ).assertDoesNotExist()
@@ -182,14 +185,14 @@ class AppNavigationTest {
         val session = store.createSession(area.id, before.absolutePath)
         setUp(store, photos)
 
-        compose.onNodeWithText("Desk").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("Take AFTER photo").performClick()
-        compose.waitForIdle()
+        compose.press("Desk")
+        compose.settle()
+        compose.press("Take AFTER photo")
+        compose.settle()
         compose.onNodeWithText("Take the AFTER photo from the same spot").assertIsDisplayed()
 
-        compose.onNodeWithText("Cancel").performClick()
-        compose.waitForIdle()
+        compose.press("Cancel")
+        compose.settle()
 
         compose.onNodeWithText("Take AFTER photo").assertIsDisplayed()
         assertEquals("the check is still open", null, store.session(session.id)?.completedAt)

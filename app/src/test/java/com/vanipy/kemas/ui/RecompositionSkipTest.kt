@@ -1,5 +1,8 @@
 package com.vanipy.kemas.ui
 
+import com.vanipy.kemas.testing.pausedSetContent
+import com.vanipy.kemas.testing.press
+import com.vanipy.kemas.testing.settle
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.Modifier
@@ -48,7 +51,7 @@ class RecompositionSkipTest {
     fun `the home screen is skipped when its arguments do not change`() {
         val store = Store(File(tmp.root, "data.json"))
         store.addArea("Desk")
-        compose.setContent {
+        compose.pausedSetContent {
             var bumps by remember { mutableIntStateOf(0) }
             Column {
                 Box(Modifier.weight(1f)) {
@@ -58,8 +61,8 @@ class RecompositionSkipTest {
                 Text("bumps $bumps")
             }
         }
-        compose.onNodeWithText("bump").performClick()
-        compose.waitForIdle()
+        compose.press("bump")
+        compose.settle()
         compose.onNodeWithText("bumps 1").assertIsDisplayed()
         compose.onNodeWithText("Desk").assertIsDisplayed()
     }
@@ -71,7 +74,7 @@ class RecompositionSkipTest {
         val session = store.createSession(area.id, "/photos/before.jpg")
         store.completeSession(session.id, "/photos/after.jpg", null, 12.0f, "Looks cleared.", null)
         val photos = tmp.newFolder("photos")
-        compose.setContent {
+        compose.pausedSetContent {
             var bumps by remember { mutableIntStateOf(0) }
             Column {
                 Box(Modifier.weight(1f)) {
@@ -81,8 +84,8 @@ class RecompositionSkipTest {
                 Text("bumps $bumps")
             }
         }
-        compose.onNodeWithText("bump").performClick()
-        compose.waitForIdle()
+        compose.press("bump")
+        compose.settle()
         compose.onNodeWithText("bumps 1").assertIsDisplayed()
         compose.onNodeWithText("Result").assertIsDisplayed()
     }
