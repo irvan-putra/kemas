@@ -96,8 +96,8 @@ dependencies {
 // written in this repo, so they are the only classes left out.
 jacoco { toolVersion = "0.8.16" }
 
-// The tooling comes from cacah, our fork of JaCoCo, pinned to the tag v0.8.17-cacah.1 so the
-// version a measurement came from can be read back later. It differs from upstream only in three
+// The tooling comes from cacah, our fork of JaCoCo, pinned to the tag v0.8.17-cacah.2 so the
+// version a measurement came from can be read back later. It differs from upstream only in four
 // filters for bytecode the Kotlin and Compose compilers write and no call site can reach; nothing
 // of ours is excluded. https://github.com/irvan-putra/cacah
 //
@@ -109,7 +109,7 @@ configurations.configureEach {
     if (name.startsWith("jacoco")) {
         resolutionStrategy.eachDependency {
             if (requested.group == "org.jacoco" && requested.name != "org.jacoco.agent") {
-                useTarget("com.github.irvan-putra.cacah:" + requested.name + ":v0.8.17-cacah.1")
+                useTarget("com.github.irvan-putra.cacah:" + requested.name + ":v0.8.17-cacah.2")
             }
         }
     }
