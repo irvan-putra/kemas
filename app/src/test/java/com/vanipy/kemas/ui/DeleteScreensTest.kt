@@ -276,4 +276,59 @@ class DeleteScreensTest {
         compose.settle()
         assertTrue(store.areas().isEmpty())
     }
+
+    /**
+     * The area screen's own dialogs, open while the screen is recomposed with a callback that is a
+     * new instance - the state the compiler's change check asks about - and they still work after.
+     */
+    @Test
+    fun `the sample and check dialogs survive a recomposition with a changed callback`() {
+        val store = Store(File(tmp.root, "data.json"))
+        val area = store.addArea("Kitchen")
+        store.createSession(area.id, "/photos/before.jpg", sample = true)
+        compose.pausedSetContent {
+            var version by remember { mutableIntStateOf(0) }
+            // built inline around a value that changes, so it is a new instance on every
+            // composition, the way a caller's callback is when it closes over changing data
+            val builtAt = System.nanoTime()
+            Column {
+                Box(Modifier.weight(1f)) {
+                    AreaScreen(
+                        store = store,
+                        areaId = area.id,
+                        version = version,
+                        onTakeBefore = {},
+                        onTakeAfter = { _, _ -> builtAt.let { } },
+                        onOpenSession = {},
+                        onChanged = {
+                            version++
+                            builtAt.let { }
+                        },
+                    )
+                }
+                TextButton(onClick = { version++ }) { Text("bump") }
+                Text("version $version")
+            }
+        }
+
+        compose.press("Take AFTER photo")
+        compose.onNodeWithText("Use the sample BEFORE photo?").assertIsDisplayed()
+        compose.press("bump")
+        compose.settle()
+        compose.onNodeWithText("version 1").assertIsDisplayed()
+        compose.onNodeWithText("Use the sample BEFORE photo?").assertIsDisplayed()
+        compose.press("Cancel")
+        compose.settle()
+        compose.onNodeWithText("Use the sample BEFORE photo?").assertDoesNotExist()
+
+        compose.press("Delete this check")
+        compose.onNodeWithText("Delete this check?").assertIsDisplayed()
+        compose.press("bump")
+        compose.settle()
+        compose.onNodeWithText("version 2").assertIsDisplayed()
+        compose.onNodeWithText("Delete this check?").assertIsDisplayed()
+        compose.press("Delete it")
+        compose.settle()
+        assertTrue(store.sessionsFor(area.id).isEmpty())
+    }
 }
