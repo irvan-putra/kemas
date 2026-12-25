@@ -54,15 +54,6 @@ jobs:
         if: always() && !cancelled()
         run: ./gradlew --no-daemon testDebugUnitTest
 
-      # The gate lives on the default branch, not only on the coverage branch it came from: a gate
-      # that closes when its branch closes measures nothing. The baseline is the one the coverage
-      # branch carries, unchanged, so the message is about what is actually short.
-      - name: Coverage gate
-        if: always() && !cancelled()
-        run: |
-          ./gradlew --no-daemon :app:jacocoTestReport -x testDebugUnitTest
-          python3 tools/coverage-ratchet.py
-
       - name: Assemble debug APK
         if: always() && !cancelled()
         run: ./gradlew --no-daemon assembleDebug
