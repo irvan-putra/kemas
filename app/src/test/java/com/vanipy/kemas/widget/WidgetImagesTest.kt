@@ -40,6 +40,17 @@ class WidgetImagesTest {
     }
 
     @Test
+    fun `a file that is not an image decodes to nothing`() {
+        val file = tmp.newFile("not-a-photo.jpg")
+        file.writeText("this is not a JPEG, so the platform reports no bounds for it")
+
+        assertNull(
+            "an undecodable file has no width, so the widget shows no picture rather than an empty one",
+            WidgetImages.Real.file(file.absolutePath),
+        )
+    }
+
+    @Test
     fun `a file on the phone is decoded and scaled to the same thumbnail`() {
         val file = tmp.newFile("photo.jpg")
         val bmp = Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888)
