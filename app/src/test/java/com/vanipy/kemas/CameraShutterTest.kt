@@ -1,5 +1,8 @@
 package com.vanipy.kemas
 
+import com.vanipy.kemas.testing.pausedSetContent
+import com.vanipy.kemas.testing.press
+import com.vanipy.kemas.testing.settle
 import android.Manifest
 import android.graphics.Bitmap
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -46,12 +49,12 @@ class CameraShutterTest {
         var small: Bitmap? = null
         var missing: Bitmap? = null
         var none: Bitmap? = null
-        compose.setContent {
+        compose.pausedSetContent {
             small = rememberBitmap(file.absolutePath, 16)
             missing = rememberBitmap(File(tmp.root, "gone.png").absolutePath, 16)
             none = rememberBitmap(null, 16)
         }
-        compose.waitForIdle()
+        compose.settle()
         assertNotNull(small)
         assertEquals(16, maxOf(small!!.width, small!!.height))
         assertNull("an unreadable path gives no overlay", missing)
@@ -61,7 +64,7 @@ class CameraShutterTest {
     @Test
     fun `granting permission from the prompt is offered when the camera is refused`() {
         Shadows.shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(Manifest.permission.CAMERA)
-        compose.setContent {
+        compose.pausedSetContent {
             CaptureScreen(
                 title = "Take the BEFORE photo",
                 ghostPath = null,
@@ -70,8 +73,8 @@ class CameraShutterTest {
                 onCancel = {},
             )
         }
-        compose.onNodeWithText("Grant permission").performClick()
-        compose.waitForIdle()
+        compose.press("Grant permission")
+        compose.settle()
         compose.onNodeWithText("Grant permission").assertExists()
     }
 
@@ -79,7 +82,7 @@ class CameraShutterTest {
     fun `the shutter is pressed`() {
         Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.CAMERA)
         val target = File(tmp.root, "before.jpg")
-        compose.setContent {
+        compose.pausedSetContent {
             CaptureScreen(
                 title = "Take the BEFORE photo",
                 ghostPath = null,
@@ -88,8 +91,8 @@ class CameraShutterTest {
                 onCancel = {},
             )
         }
-        compose.onNodeWithText("Take photo").performClick()
-        compose.waitForIdle()
+        compose.press("Take photo")
+        compose.settle()
         compose.onNodeWithText("Take the BEFORE photo").assertExists()
     }
 }

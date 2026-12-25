@@ -60,7 +60,7 @@ sealed interface Screen {
     data object Home : Screen
     data class AreaDetail(val areaId: String) : Screen
     data class CaptureBefore(val areaId: String) : Screen
-    data class CaptureAfter(val areaId: String, val sessionId: String) : Screen
+    data class CaptureAfter(val areaId: String, val sessionId: String, val beforePath: String) : Screen
     data class Verdict(val sessionId: String) : Screen
 }
 
@@ -97,7 +97,7 @@ fun AppSafeArea(
 }
 
 @Composable
-fun App(store: Store, photosDir: File) {
+fun App(store: Store, photosDir: File, shutter: Shutter = cameraXShutter) {
     val stack = remember { mutableStateListOf<Screen>(Screen.Home) }
     // Bumped whenever the store changes so lists re-read.
     var version by remember { mutableIntStateOf(0) }
@@ -124,7 +124,9 @@ fun App(store: Store, photosDir: File) {
             areaId = screen.areaId,
             version = version,
             onTakeBefore = { stack.add(Screen.CaptureBefore(screen.areaId)) },
-            onTakeAfter = { sessionId -> stack.add(Screen.CaptureAfter(screen.areaId, sessionId)) },
+            onTakeAfter = { sessionId, beforePath ->
+                stack.add(Screen.CaptureAfter(screen.areaId, sessionId, beforePath))
+            },
             onOpenSession = { stack.add(Screen.Verdict(it)) },
             onChanged = { version++ },
         )
@@ -134,20 +136,19 @@ fun App(store: Store, photosDir: File) {
             photoFile = File(photosDir, "before-${System.currentTimeMillis()}.jpg"),
             onCaptured = { path -> captureBeforeDone(store, screen.areaId, path, stack) { version++ } },
             onCancel = { stack.removeAt(stack.lastIndex) },
+            shutter = shutter,
         )
         is Screen.CaptureAfter -> {
-            val session = store.session(screen.sessionId)
-            if (session == null) {
-                androidx.compose.runtime.LaunchedEffect(Unit) { stack.removeAt(stack.lastIndex) }
-            } else {
-                CaptureScreen(
-                    title = "Take the AFTER photo from the same spot",
-                    ghostPath = session.beforePath,
-                    photoFile = File(photosDir, "after-${session.id}.jpg"),
-                    onCaptured = { captureAfterDone(session.id, stack) { version++ } },
-                    onCancel = { stack.removeAt(stack.lastIndex) },
-                )
-            }
+            // The before photo travels in the screen itself, so there is nothing to look up and no
+            // state where the check it belongs to has gone: the screen cannot be built without it.
+            CaptureScreen(
+                title = "Take the AFTER photo from the same spot",
+                ghostPath = screen.beforePath,
+                photoFile = File(photosDir, "after-${screen.sessionId}.jpg"),
+                onCaptured = { captureAfterDone(screen.sessionId, stack) { version++ } },
+                onCancel = { stack.removeAt(stack.lastIndex) },
+                shutter = shutter,
+            )
         }
         is Screen.Verdict -> VerdictScreen(
             store = store,
@@ -265,7 +266,7 @@ fun AreaScreen(
     areaId: String,
     version: Int,
     onTakeBefore: () -> Unit,
-    onTakeAfter: (String) -> Unit,
+    onTakeAfter: (String, String) -> Unit,
     onOpenSession: (String) -> Unit,
     onChanged: () -> Unit = {},
 ) {
@@ -301,7 +302,7 @@ fun AreaScreen(
                     }
                     Spacer(Modifier.height(8.dp))
                     Button(
-                        onClick = { if (open.sample) showSampleConfirm = true else onTakeAfter(open.id) },
+                        onClick = { if (open.sample) showSampleConfirm = true else onTakeAfter(open.id, open.beforePath) },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text("Take AFTER photo")
@@ -314,7 +315,7 @@ fun AreaScreen(
                 SampleConfirmDialog(
                     onConfirm = {
                         showSampleConfirm = false
-                        onTakeAfter(open.id)
+                        onTakeAfter(open.id, open.beforePath)
                     },
                     onDismiss = { showSampleConfirm = false },
                 )
@@ -383,6 +384,56 @@ fun DeleteConfirmDialog(title: String, message: String, onConfirm: () -> Unit, o
     )
 }
 
+/** What one comparison produces, before it is written to the check. */
+class Comparison(
+    val overlayPath: String,
+    val overlay: Bitmap,
+    val percent: Float,
+    val verdict: String?,
+    val clutter: String?,
+)
+
+/**
+ * The comparison the result screen runs: the two photos, the changed pixels, the overlay written
+ * next to them, and what the judge and the counter had to say. It is a function of its inputs and
+ * nothing else, so a test can stand in for it or hold it open.
+ */
+suspend fun comparePhotos(
+    context: android.content.Context,
+    photosDir: File,
+    sessionId: String,
+    beforePath: String,
+    afterPath: String,
+    makeCounter: (android.content.Context) -> ClutterCounter,
+): Comparison {
+    val dim = 512
+    val before = Bitmaps.decode(beforePath, dim)
+    val afterRaw = Bitmaps.decode(afterPath, dim)
+    val after = Bitmaps.cropTo(afterRaw, before.width, before.height)
+    val mask = DiffEngine.changeMask(Bitmaps.pixels(before), Bitmaps.pixels(after))
+    val percent = DiffEngine.changedPercent(mask)
+    val overlayBitmap = Bitmaps.fromPixels(
+        DiffEngine.overlay(Bitmaps.pixels(after), mask),
+        after.width,
+        after.height,
+    )
+    val overlayFile = File(photosDir, "overlay-$sessionId.jpg")
+    overlayFile.outputStream().use { overlayBitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+    var verdictText: String? = null
+    val summary = runCatching {
+        val counter = makeCounter(context)
+        try {
+            val beforeCounts = counter.countRelevant(before)
+            val afterCounts = counter.countRelevant(after)
+            verdictText = VerdictMaker.make(percent, beforeCounts, afterCounts)
+            formatClutter(beforeCounts, afterCounts)
+        } finally {
+            counter.close()
+        }
+    }.getOrNull()
+    return Comparison(overlayFile.absolutePath, overlayBitmap, percent, verdictText, summary)
+}
+
 @Composable
 fun VerdictScreen(
     store: Store,
@@ -393,6 +444,12 @@ fun VerdictScreen(
     // The counter is a parameter so a test can hand it a model that answers, instead of the
     // bundled TensorFlow Lite one, which a JVM cannot load.
     makeCounter: (android.content.Context) -> ClutterCounter = { ClutterCounter(it) },
+    // The comparison itself is a parameter for the same reason the counter is: a test can hand in
+    // one that holds, and let a second shutter arrive while it is still running, instead of racing
+    // the real one.
+    compare: suspend (android.content.Context, String, String, String) -> Comparison = { context, beforePath, afterPath, id ->
+        comparePhotos(context, photosDir, id, beforePath, afterPath, makeCounter)
+    },
 ) {
     var session by remember(sessionId) { mutableStateOf(store.session(sessionId)) }
     var working by remember { mutableStateOf(false) }
@@ -409,35 +466,18 @@ fun VerdictScreen(
         working = true
         withContext(Dispatchers.Default) {
             runCatching {
-                val dim = 512
-                val before = Bitmaps.decode(current.beforePath, dim)
-                val afterRaw = Bitmaps.decode(afterPath, dim)
-                val after = Bitmaps.cropTo(afterRaw, before.width, before.height)
-                val mask = DiffEngine.changeMask(Bitmaps.pixels(before), Bitmaps.pixels(after))
-                val percent = DiffEngine.changedPercent(mask)
-                val overlayBitmap = Bitmaps.fromPixels(
-                    DiffEngine.overlay(Bitmaps.pixels(after), mask),
-                    after.width,
-                    after.height,
+                val result = compare(appContext, current.beforePath, afterPath, sessionId)
+                store.completeSession(
+                    sessionId,
+                    afterPath,
+                    result.overlayPath,
+                    result.percent,
+                    result.verdict,
+                    result.clutter,
                 )
-                val overlayFile = File(photosDir, "overlay-$sessionId.jpg")
-                overlayFile.outputStream().use { overlayBitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }
-                var verdictText: String? = null
-                val summary = runCatching {
-                    val counter = makeCounter(appContext)
-                    try {
-                        val beforeCounts = counter.countRelevant(before)
-                        val afterCounts = counter.countRelevant(after)
-                        verdictText = VerdictMaker.make(percent, beforeCounts, afterCounts)
-                        formatClutter(beforeCounts, afterCounts)
-                    } finally {
-                        counter.close()
-                    }
-                }.getOrNull()
-                store.completeSession(sessionId, afterPath, overlayFile.absolutePath, percent, verdictText, summary)
-                verdict = verdictText
-                clutter = summary
-                overlay = overlayBitmap
+                verdict = result.verdict
+                clutter = result.clutter
+                overlay = result.overlay
             }.onFailure { error = it.message }
         }
         session = store.session(sessionId)
@@ -446,6 +486,10 @@ fun VerdictScreen(
 
     val overlayFromDisk = rememberBitmap(session?.overlayPath, 768)
     val shownOverlay = overlay ?: overlayFromDisk
+    // The overlay only exists for a check that is there - it is that check's own overlay, or one
+    // this screen just made from it - so the branch below takes the check as a value instead of
+    // asking again with a null-safe call that can only ever answer one way.
+    val shown = session
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Text("Result", style = MaterialTheme.typography.headlineMedium)
@@ -453,7 +497,7 @@ fun VerdictScreen(
         when {
             working -> Text("Comparing photos on this phone...")
             error != null -> Text("Comparison failed: $error", color = MaterialTheme.colorScheme.error)
-            shownOverlay != null -> {
+            shown != null && shownOverlay != null -> {
                 Image(
                     bitmap = shownOverlay.asImageBitmap(),
                     contentDescription = "Changed regions highlighted",
@@ -461,15 +505,15 @@ fun VerdictScreen(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                 )
                 Spacer(Modifier.height(8.dp))
-                session?.changedPercent?.let {
+                shown.changedPercent?.let {
                     Text("Visible change: %.1f%% of the frame".format(it), style = MaterialTheme.typography.titleMedium)
                 }
-                val verdictText = verdict ?: session?.verdict
+                val verdictText = verdict ?: shown.verdict
                 verdictText?.let {
                     Spacer(Modifier.height(6.dp))
                     Text(it, style = MaterialTheme.typography.titleSmall)
                 }
-                val clutterText = clutter ?: session?.clutterSummary
+                val clutterText = clutter ?: shown.clutterSummary
                 clutterText?.let {
                     Spacer(Modifier.height(4.dp))
                     Text(it, style = MaterialTheme.typography.bodyMedium)

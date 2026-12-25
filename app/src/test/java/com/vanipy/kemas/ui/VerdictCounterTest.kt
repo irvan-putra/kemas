@@ -1,9 +1,14 @@
 package com.vanipy.kemas.ui
 
+import com.vanipy.kemas.testing.awaitShown
+import com.vanipy.kemas.testing.pausedSetContent
+import com.vanipy.kemas.testing.press
+import com.vanipy.kemas.testing.settle
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import com.vanipy.kemas.analysis.ClutterCounter
 import com.vanipy.kemas.analysis.Model
@@ -73,7 +78,7 @@ class VerdictCounterTest {
     private fun await(store: Store, id: String): Session {
         repeat(100) {
             ShadowLooper.shadowMainLooper().idle()
-            compose.waitForIdle()
+            compose.settle()
             val now = store.session(id)!!
             if (now.completedAt != null) return now
             Thread.sleep(50)
@@ -87,7 +92,7 @@ class VerdictCounterTest {
         val after = photo("after.png")
         val make: (Context) -> ClutterCounter = { ClutterCounter(it, QuietModel()) }
 
-        compose.setContent {
+        compose.pausedSetContent {
             VerdictScreen(store, tmp.newFolder("photos"), session.id, after.absolutePath, {}, make)
         }
         val saved = await(store, session.id)
@@ -101,6 +106,7 @@ class VerdictCounterTest {
             "the verdict is written down: ${saved.verdict}",
             saved.verdict!!.startsWith("Can't assess this one"),
         )
+        compose.awaitShown("Items detected: none of the tracked object types in either photo.")
         compose.onNodeWithText("Items detected: none of the tracked object types in either photo.")
             .assertIsDisplayed()
     }
@@ -111,7 +117,7 @@ class VerdictCounterTest {
         val after = photo("after.png")
         val make: (Context) -> ClutterCounter = { ClutterCounter(it, BrokenModel()) }
 
-        compose.setContent {
+        compose.pausedSetContent {
             VerdictScreen(store, tmp.newFolder("photos"), session.id, after.absolutePath, {}, make)
         }
         val saved = await(store, session.id)

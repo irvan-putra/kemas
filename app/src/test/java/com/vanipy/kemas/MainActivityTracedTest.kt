@@ -3,6 +3,7 @@ package com.vanipy.kemas
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import com.vanipy.kemas.testing.settle
 import com.vanipy.kemas.ui.CompositionTracingRule
 import org.junit.Rule
 import org.junit.Test
@@ -26,7 +27,8 @@ class MainActivityTracedTest {
 
     @Test
     fun `the app opens with tracing on`() {
-        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        compose.settle()
         compose.onNodeWithText("kemas").assertIsDisplayed()
         compose.onNodeWithText("Kitchen sink (sample)").assertIsDisplayed()
     }
