@@ -74,4 +74,26 @@ class VerdictMissingNumbersTest {
         compose.onNodeWithText("Visible change", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Counts recognizable objects only", substring = true).assertDoesNotExist()
     }
+
+    @Test
+    fun `a check that is no longer there says there is nothing to compare`() {
+        // The record itself is gone: the screen's own guard, kept in this audit because here a
+        // test can ask for a check that is not there. It is the arm where the session is null
+        // before any of the three lines is even considered.
+        val db = File(tmp.root, "db-gone.json")
+        db.writeText("""{"areas":[{"id":"a1","name":"Kitchen","createdAt":1}],"sessions":[]}""")
+        val store = Store(db)
+
+        compose.pausedSetContent {
+            VerdictScreen(
+                store = store,
+                photosDir = tmp.root,
+                sessionId = "gone",
+                afterPathPending = null,
+                onDone = {},
+            )
+        }
+
+        compose.onNodeWithText("No comparison available yet.").assertIsDisplayed()
+    }
 }
