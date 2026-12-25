@@ -99,7 +99,7 @@ class ScreensSnapshotTest {
                 areaId = stableArea.id,
                 version = 0,
                 onTakeBefore = {},
-                onTakeAfter = { _, _ -> },
+                onTakeAfter = {},
                 onOpenSession = {},
             )
         }
@@ -154,7 +154,7 @@ class ScreensSnapshotTest {
                 areaId = area.id,
                 version = 0,
                 onTakeBefore = {},
-                onTakeAfter = { _, _ -> },
+                onTakeAfter = {},
                 onOpenSession = {},
             )
         }
@@ -175,7 +175,7 @@ class ScreensSnapshotTest {
                 areaId = stableArea.id,
                 version = 0,
                 onTakeBefore = {},
-                onTakeAfter = { _, _ -> },
+                onTakeAfter = {},
                 onOpenSession = {},
             )
         }

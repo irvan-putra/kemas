@@ -1,8 +1,5 @@
 package com.vanipy.kemas.ui
 
-import com.vanipy.kemas.testing.pausedSetContent
-import com.vanipy.kemas.testing.press
-import com.vanipy.kemas.testing.settle
 import android.graphics.Bitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -57,12 +54,12 @@ class ComposeBranchesTest {
     fun `home screen with its optional parameters left out`() {
         val store = Store(File(tmp.root, "data.json"))
         store.addArea("Desk")
-        compose.pausedSetContent {
+        compose.setContent {
             HomeScreen(store = store, version = 0, onOpenArea = {}, onAreaAdded = {})
         }
         compose.onNodeWithText("kemas").assertIsDisplayed()
-        compose.press("Widget demo data: OFF - tap to show a made-up zone")
-        compose.settle()
+        compose.onNodeWithText("Widget demo data: OFF - tap to show a made-up zone").performClick()
+        compose.waitForIdle()
         compose.onNodeWithText("Desk").assertIsDisplayed()
     }
 
@@ -70,12 +67,12 @@ class ComposeBranchesTest {
     fun `the sample dialog answers yes and no`() {
         var confirmed = 0
         var dismissed = 0
-        compose.pausedSetContent {
+        compose.setContent {
             SampleConfirmDialog(onConfirm = { confirmed++ }, onDismiss = { dismissed++ })
         }
-        compose.press("Use sample")
-        compose.press("Cancel")
-        compose.settle()
+        compose.onNodeWithText("Use sample").performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
         assertEquals(1, confirmed)
         assertEquals(1, dismissed)
     }
@@ -96,7 +93,7 @@ class ComposeBranchesTest {
             "Looks cleared: 3 recognized items before, 1 after (cup 2->0).",
             "Items detected: 3 before -> 1 after (cup: 2 -> 0)",
         )
-        compose.pausedSetContent {
+        compose.setContent {
             VerdictScreen(
                 store = store,
                 photosDir = tmp.newFolder("photos"),
@@ -105,7 +102,7 @@ class ComposeBranchesTest {
                 onDone = {},
             )
         }
-        compose.settle()
+        compose.waitForIdle()
         compose.onNodeWithText("Visible change: 33.0% of the frame").assertIsDisplayed()
         compose.onNodeWithText("Looks cleared: 3 recognized items before, 1 after (cup 2->0).").assertIsDisplayed()
         compose.onNodeWithText("Items detected: 3 before -> 1 after (cup: 2 -> 0)").assertIsDisplayed()

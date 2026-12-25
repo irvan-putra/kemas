@@ -1,8 +1,5 @@
 package com.vanipy.kemas.ui
 
-import com.vanipy.kemas.testing.pausedSetContent
-import com.vanipy.kemas.testing.press
-import com.vanipy.kemas.testing.settle
 import android.graphics.Bitmap
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -98,14 +95,14 @@ class CompositionTraceTest {
         val session = store.createSession(area.id, before.absolutePath)
         store.completeSession(session.id, after.absolutePath, null, 10f, null, null)
 
-        compose.pausedSetContent { App(store = store, photosDir = photos) }
-        compose.settle()
-        compose.press("Desk")
-        compose.settle()
-        compose.press("Visible change: 10.0% of the frame")
-        compose.settle()
-        compose.press("Done")
-        compose.settle()
+        compose.setContent { App(store = store, photosDir = photos) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Desk").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Visible change: 10.0% of the frame").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Done").performClick()
+        compose.waitForIdle()
 
         assertTrue("the tracer saw the composition", events.isNotEmpty())
         assertTrue("every traced event was closed, open=$open", open == 0)
@@ -118,14 +115,14 @@ class CompositionTraceTest {
         val area = store.addArea("Kitchen sink (sample)")
         store.createSession(area.id, before.absolutePath, sample = true)
 
-        compose.pausedSetContent { App(store = store, photosDir = tmp.newFolder("photos")) }
-        compose.settle()
-        compose.press("Kitchen sink (sample)")
-        compose.settle()
-        compose.press("Take AFTER photo")
-        compose.settle()
-        compose.press("Use sample")
-        compose.settle()
+        compose.setContent { App(store = store, photosDir = tmp.newFolder("photos")) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Kitchen sink (sample)").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Take AFTER photo").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Use sample").performClick()
+        compose.waitForIdle()
 
         assertTrue("the tracer saw the capture screen", events.isNotEmpty())
     }

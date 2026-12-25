@@ -1,8 +1,5 @@
 package com.vanipy.kemas
 
-import com.vanipy.kemas.testing.pausedSetContent
-import com.vanipy.kemas.testing.press
-import com.vanipy.kemas.testing.settle
 import android.graphics.Bitmap
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
@@ -56,7 +53,7 @@ class VerdictScreenTest {
     private fun await(store: Store, sessionId: String): com.vanipy.kemas.data.Session {
         repeat(100) {
             ShadowLooper.shadowMainLooper().idle()
-            compose.settle()
+            compose.waitForIdle()
             val now = store.session(sessionId)!!
             if (now.completedAt != null || now.afterPath != null) return now
             Thread.sleep(50)
@@ -76,7 +73,7 @@ class VerdictScreenTest {
         val session = store.createSession(area.id, before.absolutePath)
         var done = 0
 
-        compose.pausedSetContent {
+        compose.setContent {
             VerdictScreen(
                 store = store,
                 photosDir = photos,
@@ -92,7 +89,7 @@ class VerdictScreenTest {
         compose.onNodeWithText("Result").assertIsDisplayed()
         compose.onNodeWithText("Red marks what visibly changed between your photos. That is a visual aid, not a cleanliness judgment.")
             .assertIsDisplayed()
-        compose.press("Done")
+        compose.onNodeWithText("Done").performClick()
         assertEquals(1, done)
     }
 
@@ -104,7 +101,7 @@ class VerdictScreenTest {
         val area = store.addArea("Kitchen")
         val session = store.createSession(area.id, before.absolutePath)
 
-        compose.pausedSetContent {
+        compose.setContent {
             VerdictScreen(
                 store = store,
                 photosDir = photos,
@@ -113,7 +110,7 @@ class VerdictScreenTest {
                 onDone = {},
             )
         }
-        compose.settle()
+        compose.waitForIdle()
 
         compose.onNodeWithText("No comparison available yet.").assertIsDisplayed()
     }
@@ -125,7 +122,7 @@ class VerdictScreenTest {
         val area = store.addArea("Kitchen")
         val session = store.createSession(area.id, File(tmp.root, "not-a-photo.jpg").absolutePath)
 
-        compose.pausedSetContent {
+        compose.setContent {
             VerdictScreen(
                 store = store,
                 photosDir = photos,
@@ -134,44 +131,9 @@ class VerdictScreenTest {
                 onDone = {},
             )
         }
-        compose.settle()
+        compose.waitForIdle()
 
         compose.onNodeWithText("Comparison failed:", substring = true).assertIsDisplayed()
         assertEquals("nothing is marked complete", null, store.session(session.id)!!.completedAt)
-    }
-
-    @Test
-    fun `a finished check shows what was already decided for it`() {
-        val store = store()
-        val area = store.addArea("Kitchen")
-        val before = image("before.png") { }
-        val session = store.createSession(area.id, before.absolutePath)
-        store.completeSession(
-            session.id,
-            before.absolutePath,
-            before.absolutePath,
-            12.5f,
-            "Mostly clear - the counter is right",
-            "3 recognizable objects",
-        )
-        var done = 0
-
-        // The check is already complete and an after photo is still being handed over: the screen
-        // must not start a second comparison, and it must show what the first one decided.
-        compose.pausedSetContent {
-            VerdictScreen(
-                store = store,
-                photosDir = tmp.root,
-                sessionId = session.id,
-                afterPathPending = before.absolutePath,
-                onDone = { done++ },
-            )
-        }
-        compose.settle()
-
-        compose.onNodeWithText("Mostly clear - the counter is right").assertIsDisplayed()
-        compose.onNodeWithText("3 recognizable objects").assertIsDisplayed()
-        compose.onNodeWithText("Visible change: 12.5% of the frame").assertIsDisplayed()
-        assertEquals("no second comparison was run", 12.5f, store.session(session.id)!!.changedPercent!!, 0.001f)
     }
 }

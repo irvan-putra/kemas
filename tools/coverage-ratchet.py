@@ -90,12 +90,6 @@ SOURCE_ROOTS = ("app/src/main/java",)
 # two calls to CameraX, and Mockito's inline mock maker can build the final, package-private
 # ProcessCameraProvider a JVM cannot construct, so ProcessCameraProviderBindingTest covers it on the
 # JVM. The instrumented capture test still presses the real shutter on a device.
-#
-# This list is per file, and some cases are per line: the listener body in ui/Camera.kt that binds
-# through CameraBinder runs only where CameraX runs, while the rest of that file is measured on the
-# JVM. Those are recorded in tools/device-only.txt, which this gate does not read - a line there is
-# still counted as missed here until a test covers it. That gap is deliberate: excluding a whole
-# file to cover three lines would lose more than it gains.
 NATIVE_ONLY = ("com/vanipy/kemas/analysis/ModelRunner.kt",)
 
 

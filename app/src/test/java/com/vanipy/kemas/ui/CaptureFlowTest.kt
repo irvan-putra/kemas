@@ -45,7 +45,7 @@ class CaptureFlowTest {
         val stack = mutableStateListOf<Screen>(
             Screen.Home,
             Screen.AreaDetail(area.id),
-            Screen.CaptureAfter(area.id, session.id, session.beforePath),
+            Screen.CaptureAfter(area.id, session.id),
         )
         var changed = 0
 

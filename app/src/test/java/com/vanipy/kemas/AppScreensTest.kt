@@ -1,7 +1,5 @@
 package com.vanipy.kemas
 
-import com.vanipy.kemas.testing.pausedSetContent
-import com.vanipy.kemas.testing.press
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -40,7 +38,7 @@ class AppScreensTest {
     fun `the home screen says there is no streak yet`() {
         val store = store()
 
-        compose.pausedSetContent { HomeScreen(store = store, version = 0, onOpenArea = {}, onAreaAdded = {}) }
+        compose.setContent { HomeScreen(store = store, version = 0, onOpenArea = {}, onAreaAdded = {}) }
 
         compose.onNodeWithText("kemas").assertIsDisplayed()
         compose.onNodeWithText("No streak yet - finish a before/after check.").assertIsDisplayed()
@@ -51,12 +49,12 @@ class AppScreensTest {
     fun `adding an area writes it and asks for a redraw`() {
         val store = store()
         var added = 0
-        compose.pausedSetContent {
+        compose.setContent {
             HomeScreen(store = store, version = 0, onOpenArea = {}, onAreaAdded = { added++ })
         }
 
         compose.onNodeWithText("Area name (e.g. desk)").performTextInput("Kitchen")
-        compose.press("Add")
+        compose.onNodeWithText("Add").performClick()
 
         assertEquals(1, added)
         assertEquals(listOf("Kitchen"), store.areas().map { it.name })
@@ -66,12 +64,12 @@ class AppScreensTest {
     fun `an empty name adds nothing`() {
         val store = store()
         var added = 0
-        compose.pausedSetContent {
+        compose.setContent {
             HomeScreen(store = store, version = 0, onOpenArea = {}, onAreaAdded = { added++ })
         }
 
         compose.onNodeWithText("Area name (e.g. desk)").performTextInput("   ")
-        compose.press("Add")
+        compose.onNodeWithText("Add").performClick()
 
         assertEquals(0, added)
         assertTrue(store.areas().isEmpty())
@@ -82,11 +80,11 @@ class AppScreensTest {
         val store = store()
         val area = store.addArea("Kitchen")
         var opened: String? = null
-        compose.pausedSetContent {
+        compose.setContent {
             HomeScreen(store = store, version = 1, onOpenArea = { opened = it }, onAreaAdded = {})
         }
 
-        compose.press("Kitchen")
+        compose.onNodeWithText("Kitchen").performClick()
 
         assertEquals(area.id, opened)
     }
@@ -95,14 +93,14 @@ class AppScreensTest {
     fun `the demo switch says which way it is and turns the other way`() {
         val store = store()
         var toggles = 0
-        compose.pausedSetContent {
+        compose.setContent {
             HomeScreen(
                 store = store, version = 0, onOpenArea = {}, onAreaAdded = {},
                 demoOn = false, onToggleDemo = { toggles++ },
             )
         }
 
-        compose.press("Widget demo data: OFF - tap to show a made-up zone")
+        compose.onNodeWithText("Widget demo data: OFF - tap to show a made-up zone").performClick()
 
         assertEquals(1, toggles)
     }
@@ -110,7 +108,7 @@ class AppScreensTest {
     @Test
     fun `demo mode on says so in red words on the screen`() {
         val store = store()
-        compose.pausedSetContent {
+        compose.setContent {
             HomeScreen(
                 store = store, version = 0, onOpenArea = {}, onAreaAdded = {},
                 demoOn = true, onToggleDemo = {},
@@ -129,7 +127,7 @@ class AppScreensTest {
         val s = store.createSession(area.id, "/photos/before.jpg")
         store.completeSession(s.id, "/photos/after.jpg", null, 5f, null)
 
-        compose.pausedSetContent { HomeScreen(store = store, version = 1, onOpenArea = {}, onAreaAdded = {}) }
+        compose.setContent { HomeScreen(store = store, version = 1, onOpenArea = {}, onAreaAdded = {}) }
 
         compose.onNodeWithText("Streak: 1 day").assertIsDisplayed()
     }
@@ -139,15 +137,15 @@ class AppScreensTest {
         val store = store()
         val area = store.addArea("Kitchen")
         var tookBefore = 0
-        compose.pausedSetContent {
+        compose.setContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 0,
-                onTakeBefore = { tookBefore++ }, onTakeAfter = { _, _ -> }, onOpenSession = {},
+                onTakeBefore = { tookBefore++ }, onTakeAfter = {}, onOpenSession = {},
             )
         }
 
         compose.onNodeWithText("Kitchen").assertIsDisplayed()
-        compose.press("Start a check - take BEFORE photo")
+        compose.onNodeWithText("Start a check - take BEFORE photo").performClick()
 
         assertEquals(1, tookBefore)
     }
@@ -158,15 +156,15 @@ class AppScreensTest {
         val area = store.addArea("Kitchen")
         val s = store.createSession(area.id, "/photos/before.jpg")
         var tookAfter: String? = null
-        compose.pausedSetContent {
+        compose.setContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 1,
-                onTakeBefore = {}, onTakeAfter = { id, _ -> tookAfter = id }, onOpenSession = {},
+                onTakeBefore = {}, onTakeAfter = { tookAfter = it }, onOpenSession = {},
             )
         }
 
         compose.onNodeWithText("Finished cleaning? Take the AFTER photo from the same spot.").assertIsDisplayed()
-        compose.press("Take AFTER photo")
+        compose.onNodeWithText("Take AFTER photo").performClick()
 
         assertEquals(s.id, tookAfter)
     }
@@ -177,17 +175,17 @@ class AppScreensTest {
         val area = store.addArea("Kitchen sink (sample)")
         val s = store.createSession(area.id, "/photos/sample.jpg", sample = true)
         var tookAfter: String? = null
-        compose.pausedSetContent {
+        compose.setContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 1,
-                onTakeBefore = {}, onTakeAfter = { id, _ -> tookAfter = id }, onOpenSession = {},
+                onTakeBefore = {}, onTakeAfter = { tookAfter = it }, onOpenSession = {},
             )
         }
 
         compose.onNodeWithText("Sample check").assertIsDisplayed()
-        compose.press("Take AFTER photo")
+        compose.onNodeWithText("Take AFTER photo").performClick()
         compose.onNodeWithText("Use the sample BEFORE photo?").assertIsDisplayed()
-        compose.press("Use sample")
+        compose.onNodeWithText("Use sample").performClick()
 
         assertEquals(s.id, tookAfter)
     }
@@ -198,15 +196,15 @@ class AppScreensTest {
         val area = store.addArea("Kitchen sink (sample)")
         store.createSession(area.id, "/photos/sample.jpg", sample = true)
         var tookAfter: String? = null
-        compose.pausedSetContent {
+        compose.setContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 1,
-                onTakeBefore = {}, onTakeAfter = { id, _ -> tookAfter = id }, onOpenSession = {},
+                onTakeBefore = {}, onTakeAfter = { tookAfter = it }, onOpenSession = {},
             )
         }
 
-        compose.press("Take AFTER photo")
-        compose.press("Cancel")
+        compose.onNodeWithText("Take AFTER photo").performClick()
+        compose.onNodeWithText("Cancel").performClick()
 
         assertEquals(null, tookAfter)
     }
@@ -218,15 +216,15 @@ class AppScreensTest {
         val s = store.createSession(area.id, "/photos/before.jpg")
         store.completeSession(s.id, "/photos/after.jpg", null, 12.5f, null)
         var opened: String? = null
-        compose.pausedSetContent {
+        compose.setContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 1,
-                onTakeBefore = {}, onTakeAfter = { _, _ -> }, onOpenSession = { opened = it },
+                onTakeBefore = {}, onTakeAfter = {}, onOpenSession = { opened = it },
             )
         }
 
         compose.onNodeWithText("Visible change: 12.5% of the frame").assertIsDisplayed()
-        compose.press("Visible change: 12.5% of the frame")
+        compose.onNodeWithText("Visible change: 12.5% of the frame").performClick()
 
         assertEquals(s.id, opened)
     }
@@ -237,10 +235,10 @@ class AppScreensTest {
         val area = store.addArea("Kitchen")
         val s = store.createSession(area.id, "/photos/before.jpg", sample = true)
         store.completeSession(s.id, "/photos/after.jpg", null, 3f, null)
-        compose.pausedSetContent {
+        compose.setContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 1,
-                onTakeBefore = {}, onTakeAfter = { _, _ -> }, onOpenSession = {},
+                onTakeBefore = {}, onTakeAfter = {}, onOpenSession = {},
             )
         }
 
@@ -266,12 +264,12 @@ class AppScreensTest {
     fun `the sample dialog offers both answers`() {
         var confirmed = 0
         var dismissed = 0
-        compose.pausedSetContent { SampleConfirmDialog(onConfirm = { confirmed++ }, onDismiss = { dismissed++ }) }
+        compose.setContent { SampleConfirmDialog(onConfirm = { confirmed++ }, onDismiss = { dismissed++ }) }
 
-        compose.press("Use sample")
+        compose.onNodeWithText("Use sample").performClick()
         assertEquals(1, confirmed)
 
-        compose.press("Cancel")
+        compose.onNodeWithText("Cancel").performClick()
         assertEquals(1, dismissed)
     }
 }
