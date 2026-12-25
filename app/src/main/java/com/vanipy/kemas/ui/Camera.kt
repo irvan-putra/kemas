@@ -64,21 +64,6 @@ class PhotoSavedCallback(
     }
 }
 
-/**
- * The shutter. On a phone this hands the capture to CameraX; a JVM test hands it a callback it can
- * fire itself, because there is no camera to press. The default is the real CameraX call.
- */
-typealias Shutter = (ImageCapture, File, (String) -> Unit, (String?) -> Unit) -> Unit
-
-val cameraXShutter: Shutter = { capture, photoFile, onCaptured, onError ->
-    val options = ImageCapture.OutputFileOptions.Builder(photoFile).build()
-    capture.takePicture(
-        options,
-        Executors.newSingleThreadExecutor(),
-        PhotoSavedCallback(photoFile, onCaptured, onError),
-    )
-}
-
 @Composable
 fun CaptureScreen(
     title: String,
@@ -86,34 +71,29 @@ fun CaptureScreen(
     photoFile: File,
     onCaptured: (String) -> Unit,
     onCancel: () -> Unit,
-    shutter: Shutter = cameraXShutter,
-    // Whether the app may use the camera, and whether it should ask. A phone asks Android; a test
-    // answers for itself and asks nothing, because there is no dialog to answer.
-    cameraPermission: (android.content.Context) -> Boolean = { ctx ->
-        ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) ==
-            PackageManager.PERMISSION_GRANTED
-    },
-    requestPermission: Boolean = true,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val previewView = remember { PreviewView(context) }
     val imageCapture = remember { ImageCapture.Builder().build() }
-    var hasPermission by remember { mutableStateOf(cameraPermission(context)) }
+    var hasPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
     var error by remember { mutableStateOf<String?>(null) }
+    // The shutter waits for the binding. takePicture on an unbound ImageCapture throws
+    // "Not bound to a valid Camera", and the binding is asynchronous: a fast tap on a slow
+    // phone (and the instrumented test on the emulator) reaches the shutter first. That was
+    // the instrumented failure, not a camera the device did not have.
+    var bound by remember { mutableStateOf(false) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted -> hasPermission = granted }
 
-    LaunchedEffect(Unit) {
-        if (!hasPermission && requestPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
-    }
+    LaunchedEffect(Unit) { if (!hasPermission) permissionLauncher.launch(Manifest.permission.CAMERA) }
 
-    // A stated limit, not a test gap: the two lines that call CameraBinder().bind live inside the
-    // listener this future calls back, and the future only completes where CameraX is running - a
-    // phone or an emulator. On a JVM the listener never runs, so no unit test can reach those lines,
-    // and the emulator suite measures behaviour rather than coverage. The failure arm next to them
-    // (onFailure) is reached from the seam in CameraBinderTest instead.
     LaunchedEffect(hasPermission) {
         if (!hasPermission) return@LaunchedEffect
         val future = ProcessCameraProvider.getInstance(context)
@@ -125,7 +105,13 @@ fun CaptureScreen(
                     previewView,
                     imageCapture,
                 )
-            }.onFailure { error = it.message }
+            }.onSuccess { bound = true }.onFailure {
+                // The class and the cause chain, not just the message: three instrumented runs
+                // said "Not bound to a valid Camera [ImageCapture...]" and nothing else, which is
+                // not enough to tell CameraX rejecting the use-case combination from something
+                // upstream of it.
+                error = "${it.javaClass.name}: ${it.message} <- ${it.cause?.javaClass?.name}: ${it.cause?.message}"
+            }
         }, ContextCompat.getMainExecutor(context))
     }
 
@@ -170,8 +156,15 @@ fun CaptureScreen(
                 Text("Cancel")
             }
             Button(
-                enabled = hasPermission,
-                onClick = { shutter(imageCapture, photoFile, onCaptured) { error = it } },
+                enabled = hasPermission && bound,
+                onClick = {
+                    val options = ImageCapture.OutputFileOptions.Builder(photoFile).build()
+                    imageCapture.takePicture(
+                        options,
+                        Executors.newSingleThreadExecutor(),
+                        PhotoSavedCallback(photoFile, onCaptured) { error = it },
+                    )
+                },
                 modifier = Modifier.align(Alignment.Center),
             ) {
                 Text("Take photo")

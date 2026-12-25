@@ -50,6 +50,13 @@ class CaptureInstrumentedTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("Take the AFTER photo from the same spot").assertExists()
+        // The shutter is disabled until the camera is bound, so wait for it rather than tapping
+        // a dead button: the binding is asynchronous and the emulator is slow.
+        compose.waitUntil(timeoutMillis = 30_000) {
+            compose.onAllNodesWithText("Take photo").fetchSemanticsNodes().any { node ->
+                !node.config.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled)
+            }
+        }
         compose.onNodeWithText("Take photo").performClick()
 
         // Wait for either outcome, then say which one happened: a camera that will not open is a
@@ -61,10 +68,32 @@ class CaptureInstrumentedTest {
         val errors = compose.onAllNodesWithText("Camera error:", substring = true)
             .fetchSemanticsNodes()
             .map { node -> node.config.toString() }
+        // What the device actually offers, in the failure message. Two runs have now failed
+        // with "Not bound to a valid Camera" under two different emulator camera options, and
+        // without the inventory there is no way to tell a device with no usable back camera
+        // from a binding that cannot use the one it has.
         org.junit.Assert.assertTrue(
-            "the camera did not open on this device: $errors",
+            "the camera did not open on this device: $errors; cameras on the device: ${cameraInventory()}",
             errors.isEmpty(),
         )
         compose.onNodeWithText("Result").assertExists()
     }
+
+    /** The device's cameras and what each reports, for the failure message. */
+    private fun cameraInventory(): String = runCatching {
+        val manager = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+            .targetContext.getSystemService(android.content.Context.CAMERA_SERVICE)
+            as android.hardware.camera2.CameraManager
+        manager.cameraIdList.joinToString { id ->
+            val c = manager.getCameraCharacteristics(id)
+            val facing = c.get(android.hardware.camera2.CameraCharacteristics.LENS_FACING)
+            val flash = c.get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE)
+            val level = c.get(android.hardware.camera2.CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL)
+            val sizes = c.get(android.hardware.camera2.CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+                ?.getOutputSizes(android.graphics.ImageFormat.JPEG)
+                ?.joinToString(",") { "${it.width}x${it.height}" }
+                ?: "no jpeg sizes"
+            "$id(facing=$facing,flash=$flash,level=$level,jpeg=[$sizes])"
+        }.ifEmpty { "none reported" }
+    }.getOrElse { "could not read the camera service: $it" }
 }

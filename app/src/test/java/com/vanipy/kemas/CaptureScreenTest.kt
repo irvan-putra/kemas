@@ -16,6 +16,7 @@ import com.vanipy.kemas.testing.settle
 import android.Manifest
 import android.graphics.Bitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -95,7 +96,10 @@ class CaptureScreenTest {
             )
         }
 
-        compose.onNodeWithText("Take photo").assertIsEnabled()
+        // The shutter exists and is reachable, but it stays disabled until the camera is bound:
+        // takePicture on an unbound use case is what produced "Not bound to a valid Camera" on the
+        // emulator, and the binding cannot succeed on a JVM with no camera.
+        compose.onNodeWithText("Take photo").assertIsNotEnabled()
     }
 
     @Test
@@ -129,7 +133,8 @@ class CaptureScreenTest {
         }
 
         compose.onNodeWithText("Take the AFTER photo from the same spot").assertIsDisplayed()
-        compose.onNodeWithText("Take photo").assertIsEnabled()
+        // Still disabled: nothing is bound on a JVM, which is the point of the shutter waiting.
+        compose.onNodeWithText("Take photo").assertIsNotEnabled()
     }
 
     /**
