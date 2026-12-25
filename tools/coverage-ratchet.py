@@ -52,7 +52,7 @@ PRODUCT_ROOTS = ('app/src/main/java',)
 
 # Files measured somewhere other than a JVM test, named because the platform needs a phone: they
 # are counted by the instrumented run in CI, which is a different run, not an exemption.
-NATIVE_ONLY = ("com/vanipy/kemas/analysis/ModelRunner.kt",)
+NATIVE_ONLY = (com/vanipy/kemas/analysis/ModelRunner.kt,)
 
 
 def native_only(pkg_name, file_name):
