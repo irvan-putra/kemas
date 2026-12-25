@@ -27,6 +27,10 @@ import threading
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE = "site"
+# The deployed site lives under the repository's name (a GitHub Pages project site), and its
+# links are written that way. Serving the same files at the root as well means a link like
+# /kapan/surabaya/ finds site/surabaya/ instead of a 404 the site does not have.
+PREFIX = "/" + os.path.basename(ROOT) + "/"
 BIN = os.path.join(ROOT, ".tools", "bin", "bombadil")
 TRACE = os.path.join(ROOT, ".tools", "bombadil", "trace.bin")
 DEFAULT_SECONDS = 60
@@ -40,11 +44,13 @@ TYPES = {
     ".css": "text/css; charset=utf-8",
     ".gif": "image/gif",
     ".html": "text/html; charset=utf-8",
+    ".ics": "text/calendar; charset=utf-8",
     ".ico": "image/x-icon",
     ".jpeg": "image/jpeg",
     ".jpg": "image/jpeg",
     ".js": "text/javascript; charset=utf-8",
     ".json": "application/json",
+    ".onnx": "application/octet-stream",
     ".map": "application/json",
     ".mjs": "text/javascript; charset=utf-8",
     ".png": "image/png",
@@ -90,6 +96,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):  # noqa: N802 - the base class's signature
         path = self.path.split("?")[0].split("#")[0]
+        if path.startswith(PREFIX):
+            path = "/" + path[len(PREFIX):]
         if "%" in path:
             try:
                 from urllib.parse import unquote
