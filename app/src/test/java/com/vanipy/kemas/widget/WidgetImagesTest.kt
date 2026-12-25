@@ -6,6 +6,7 @@ import com.vanipy.kemas.widget.KemasWidgetProvider.Companion.WidgetImages
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -64,5 +65,23 @@ class WidgetImagesTest {
         val missing = File(tmp.root, "gone.jpg")
 
         assertNull(WidgetImages.Real.file(missing.absolutePath))
+    }
+
+    @Test
+    fun `an asset that is not there throws, and the caller is what turns that into nothing`() {
+        try {
+            WidgetImages.Real.asset(context, "no-such-asset.png")
+            fail("a missing asset must not come back as a picture")
+        } catch (e: java.io.FileNotFoundException) {
+            // expected: the stream never opens, and the caller's runCatching is what catches this
+        }
+    }
+
+    @Test
+    fun `an asset that is not an image decodes to nothing`() {
+        assertNull(
+            "the model file is bundled but is not a picture",
+            WidgetImages.Real.asset(context, "yolo11n-int8.tflite"),
+        )
     }
 }
