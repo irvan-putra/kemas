@@ -40,9 +40,11 @@ class ScreenBranchesTest {
         val session = store.createSession(area.id, photo("before.jpg").absolutePath)
         store.completeSession(session.id, photo("after.jpg").absolutePath, null, 3f, null)
 
+        compose.mainClock.autoAdvance = false
         compose.setContent {
             HomeScreen(store = store, version = 1, onOpenArea = {}, onAreaAdded = {})
         }
+        compose.mainClock.advanceTimeByFrame()
 
         compose.onNodeWithText("Streak: 1 day").assertIsDisplayed()
     }
@@ -56,11 +58,14 @@ class ScreenBranchesTest {
             store.completeSession(session.id, photo("after-$i.jpg").absolutePath, null, 2f, null)
         }
 
+        compose.mainClock.autoAdvance = false
         compose.setContent {
             HomeScreen(store = store, version = 1, onOpenArea = {}, onAreaAdded = {})
         }
+        compose.mainClock.advanceTimeByFrame()
 
         compose.onNodeWithText("Delete").performClick()
+        compose.mainClock.advanceTimeBy(500)
 
         compose.onNodeWithText(
             "It also deletes its 2 checks and their photos from this phone. This cannot be undone."
@@ -74,19 +79,23 @@ class ScreenBranchesTest {
         store.createSession(area.id, photo("sink.jpg").absolutePath, sample = true)
         var taken = 0
 
+        compose.mainClock.autoAdvance = false
         compose.setContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 1,
                 onTakeBefore = {}, onTakeAfter = { taken++ }, onOpenSession = {},
             )
         }
+        compose.mainClock.advanceTimeByFrame()
 
         compose.onNodeWithText("Take AFTER photo").performClick()
+        compose.mainClock.advanceTimeByFrame()
 
         compose.onNodeWithText("Use the sample BEFORE photo?").assertIsDisplayed()
         assertEquals("nothing is taken before the question is answered", 0, taken)
 
         compose.onNodeWithText("Use sample").performClick()
+        compose.mainClock.advanceTimeByFrame()
 
         assertEquals("the answer takes the photo", 1, taken)
     }
@@ -98,12 +107,14 @@ class ScreenBranchesTest {
         val session = store.createSession(area.id, photo("before.jpg").absolutePath)
         store.completeSession(session.id, photo("after.jpg").absolutePath, null, 4.5f, null)
 
+        compose.mainClock.autoAdvance = false
         compose.setContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 1,
                 onTakeBefore = {}, onTakeAfter = {}, onOpenSession = {},
             )
         }
+        compose.mainClock.advanceTimeByFrame()
 
         compose.onNodeWithText("Visible change: 4.5% of the frame").assertIsDisplayed()
     }
