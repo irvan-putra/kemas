@@ -154,7 +154,7 @@ class AppCoverageTest {
         assertEquals(1, changed)
 
         val sessionId = store.sessionsFor(area.id).single().id
-        val after = mutableListOf<Screen>(Screen.Home, Screen.CaptureAfter(area.id, sessionId))
+        val after = mutableListOf<Screen>(Screen.Home, Screen.CaptureAfter(area.id, sessionId, "/photos/before.jpg"))
         captureAfterDone(sessionId, after) { changed++ }
         assertEquals(listOf(Screen.Home, Screen.Verdict(sessionId)), after)
         assertEquals(2, changed)
@@ -189,8 +189,8 @@ class AppCoverageTest {
     @Test
     fun `each capture screen carries the area it belongs to`() {
         assertEquals("a1", Screen.CaptureBefore("a1").areaId)
-        assertEquals("a2", Screen.CaptureAfter("a2", "s1").areaId)
-        assertEquals("s1", Screen.CaptureAfter("a2", "s1").sessionId)
+        assertEquals("a2", Screen.CaptureAfter("a2", "s1", "/photos/b.jpg").areaId)
+        assertEquals("s1", Screen.CaptureAfter("a2", "s1", "/photos/b.jpg").sessionId)
         assertEquals("a3", Screen.AreaDetail("a3").areaId)
     }
 

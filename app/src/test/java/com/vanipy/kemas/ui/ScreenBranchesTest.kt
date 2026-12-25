@@ -85,7 +85,7 @@ class ScreenBranchesTest {
         compose.pausedSetContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 1,
-                onTakeBefore = {}, onTakeAfter = { taken++ }, onOpenSession = {},
+                onTakeBefore = {}, onTakeAfter = { _, _ -> taken++ }, onOpenSession = {},
             )
         }
         compose.mainClock.advanceTimeByFrame()
@@ -113,7 +113,7 @@ class ScreenBranchesTest {
         compose.pausedSetContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 1,
-                onTakeBefore = {}, onTakeAfter = {}, onOpenSession = {},
+                onTakeBefore = {}, onTakeAfter = { _, _ -> }, onOpenSession = {},
             )
         }
         compose.mainClock.advanceTimeByFrame()

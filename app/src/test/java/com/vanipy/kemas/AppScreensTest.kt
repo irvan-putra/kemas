@@ -142,7 +142,7 @@ class AppScreensTest {
         compose.pausedSetContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 0,
-                onTakeBefore = { tookBefore++ }, onTakeAfter = {}, onOpenSession = {},
+                onTakeBefore = { tookBefore++ }, onTakeAfter = { _, _ -> }, onOpenSession = {},
             )
         }
 
@@ -161,7 +161,7 @@ class AppScreensTest {
         compose.pausedSetContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 1,
-                onTakeBefore = {}, onTakeAfter = { tookAfter = it }, onOpenSession = {},
+                onTakeBefore = {}, onTakeAfter = { id, _ -> tookAfter = id }, onOpenSession = {},
             )
         }
 
@@ -180,7 +180,7 @@ class AppScreensTest {
         compose.pausedSetContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 1,
-                onTakeBefore = {}, onTakeAfter = { tookAfter = it }, onOpenSession = {},
+                onTakeBefore = {}, onTakeAfter = { id, _ -> tookAfter = id }, onOpenSession = {},
             )
         }
 
@@ -201,7 +201,7 @@ class AppScreensTest {
         compose.pausedSetContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 1,
-                onTakeBefore = {}, onTakeAfter = { tookAfter = it }, onOpenSession = {},
+                onTakeBefore = {}, onTakeAfter = { id, _ -> tookAfter = id }, onOpenSession = {},
             )
         }
 
@@ -221,7 +221,7 @@ class AppScreensTest {
         compose.pausedSetContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 1,
-                onTakeBefore = {}, onTakeAfter = {}, onOpenSession = { opened = it },
+                onTakeBefore = {}, onTakeAfter = { _, _ -> }, onOpenSession = { opened = it },
             )
         }
 
@@ -240,7 +240,7 @@ class AppScreensTest {
         compose.pausedSetContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 1,
-                onTakeBefore = {}, onTakeAfter = {}, onOpenSession = {},
+                onTakeBefore = {}, onTakeAfter = { _, _ -> }, onOpenSession = {},
             )
         }
 

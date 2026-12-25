@@ -48,7 +48,7 @@ class AppHistoryEdgesTest {
         compose.pausedSetContent {
             AreaScreen(
                 store = reopened, areaId = area.id, version = 1,
-                onTakeBefore = {}, onTakeAfter = {}, onOpenSession = {},
+                onTakeBefore = {}, onTakeAfter = { _, _ -> }, onOpenSession = {},
             )
         }
 

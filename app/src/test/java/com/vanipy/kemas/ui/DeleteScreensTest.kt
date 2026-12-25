@@ -111,7 +111,7 @@ class DeleteScreensTest {
         compose.pausedSetContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 0,
-                onTakeBefore = {}, onTakeAfter = {}, onOpenSession = {}, onChanged = { changed++ },
+                onTakeBefore = {}, onTakeAfter = { _, _ -> }, onOpenSession = {}, onChanged = { changed++ },
             )
         }
         compose.mainClock.advanceTimeByFrame()
@@ -141,7 +141,7 @@ class DeleteScreensTest {
         compose.pausedSetContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 0,
-                onTakeBefore = {}, onTakeAfter = {}, onOpenSession = {}, onChanged = { changed++ },
+                onTakeBefore = {}, onTakeAfter = { _, _ -> }, onOpenSession = {}, onChanged = { changed++ },
             )
         }
         compose.mainClock.advanceTimeByFrame()
@@ -169,7 +169,7 @@ class DeleteScreensTest {
         compose.pausedSetContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 0,
-                onTakeBefore = {}, onTakeAfter = {}, onOpenSession = {},
+                onTakeBefore = {}, onTakeAfter = { _, _ -> }, onOpenSession = {},
             )
         }
         compose.mainClock.advanceTimeByFrame()

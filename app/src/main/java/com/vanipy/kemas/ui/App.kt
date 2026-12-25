@@ -60,7 +60,7 @@ sealed interface Screen {
     data object Home : Screen
     data class AreaDetail(val areaId: String) : Screen
     data class CaptureBefore(val areaId: String) : Screen
-    data class CaptureAfter(val areaId: String, val sessionId: String) : Screen
+    data class CaptureAfter(val areaId: String, val sessionId: String, val beforePath: String) : Screen
     data class Verdict(val sessionId: String) : Screen
 }
 
@@ -124,7 +124,9 @@ fun App(store: Store, photosDir: File, shutter: Shutter = cameraXShutter) {
             areaId = screen.areaId,
             version = version,
             onTakeBefore = { stack.add(Screen.CaptureBefore(screen.areaId)) },
-            onTakeAfter = { sessionId -> stack.add(Screen.CaptureAfter(screen.areaId, sessionId)) },
+            onTakeAfter = { sessionId, beforePath ->
+                stack.add(Screen.CaptureAfter(screen.areaId, sessionId, beforePath))
+            },
             onOpenSession = { stack.add(Screen.Verdict(it)) },
             onChanged = { version++ },
         )
@@ -137,14 +139,13 @@ fun App(store: Store, photosDir: File, shutter: Shutter = cameraXShutter) {
             shutter = shutter,
         )
         is Screen.CaptureAfter -> {
-            // The screen is only ever pushed for a check that is open, and deleting a check pops
-            // back out of it first, so the check is always here.
-            val session = requireNotNull(store.session(screen.sessionId))
+            // The before photo travels in the screen itself, so there is nothing to look up and no
+            // state where the check it belongs to has gone: the screen cannot be built without it.
             CaptureScreen(
                 title = "Take the AFTER photo from the same spot",
-                ghostPath = session.beforePath,
-                photoFile = File(photosDir, "after-${session.id}.jpg"),
-                onCaptured = { captureAfterDone(session.id, stack) { version++ } },
+                ghostPath = screen.beforePath,
+                photoFile = File(photosDir, "after-${screen.sessionId}.jpg"),
+                onCaptured = { captureAfterDone(screen.sessionId, stack) { version++ } },
                 onCancel = { stack.removeAt(stack.lastIndex) },
                 shutter = shutter,
             )
@@ -265,7 +266,7 @@ fun AreaScreen(
     areaId: String,
     version: Int,
     onTakeBefore: () -> Unit,
-    onTakeAfter: (String) -> Unit,
+    onTakeAfter: (String, String) -> Unit,
     onOpenSession: (String) -> Unit,
     onChanged: () -> Unit = {},
 ) {
@@ -301,7 +302,7 @@ fun AreaScreen(
                     }
                     Spacer(Modifier.height(8.dp))
                     Button(
-                        onClick = { if (open.sample) showSampleConfirm = true else onTakeAfter(open.id) },
+                        onClick = { if (open.sample) showSampleConfirm = true else onTakeAfter(open.id, open.beforePath) },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text("Take AFTER photo")
@@ -314,7 +315,7 @@ fun AreaScreen(
                 SampleConfirmDialog(
                     onConfirm = {
                         showSampleConfirm = false
-                        onTakeAfter(open.id)
+                        onTakeAfter(open.id, open.beforePath)
                     },
                     onDismiss = { showSampleConfirm = false },
                 )
