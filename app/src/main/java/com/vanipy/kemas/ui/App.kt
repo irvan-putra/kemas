@@ -447,6 +447,10 @@ fun VerdictScreen(
 
     val overlayFromDisk = rememberBitmap(session?.overlayPath, 768)
     val shownOverlay = overlay ?: overlayFromDisk
+    // The overlay only exists for a check that is there - it is that check's own overlay, or one
+    // this screen just made from it - so the branch below takes the check as a value instead of
+    // asking again with a null-safe call that can only ever answer one way.
+    val shown = session
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Text("Result", style = MaterialTheme.typography.headlineMedium)
@@ -454,7 +458,7 @@ fun VerdictScreen(
         when {
             working -> Text("Comparing photos on this phone...")
             error != null -> Text("Comparison failed: $error", color = MaterialTheme.colorScheme.error)
-            shownOverlay != null -> {
+            shown != null && shownOverlay != null -> {
                 Image(
                     bitmap = shownOverlay.asImageBitmap(),
                     contentDescription = "Changed regions highlighted",
@@ -462,15 +466,15 @@ fun VerdictScreen(
                     modifier = Modifier.fillMaxWidth().weight(1f),
                 )
                 Spacer(Modifier.height(8.dp))
-                session?.changedPercent?.let {
+                shown.changedPercent?.let {
                     Text("Visible change: %.1f%% of the frame".format(it), style = MaterialTheme.typography.titleMedium)
                 }
-                val verdictText = verdict ?: session?.verdict
+                val verdictText = verdict ?: shown.verdict
                 verdictText?.let {
                     Spacer(Modifier.height(6.dp))
                     Text(it, style = MaterialTheme.typography.titleSmall)
                 }
-                val clutterText = clutter ?: session?.clutterSummary
+                val clutterText = clutter ?: shown.clutterSummary
                 clutterText?.let {
                     Spacer(Modifier.height(4.dp))
                     Text(it, style = MaterialTheme.typography.bodyMedium)
