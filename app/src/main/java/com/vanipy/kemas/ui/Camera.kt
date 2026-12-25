@@ -109,6 +109,11 @@ fun CaptureScreen(
         if (!hasPermission && requestPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
     }
 
+    // A stated limit, not a test gap: the two lines that call CameraBinder().bind live inside the
+    // listener this future calls back, and the future only completes where CameraX is running - a
+    // phone or an emulator. On a JVM the listener never runs, so no unit test can reach those lines,
+    // and the emulator suite measures behaviour rather than coverage. The failure arm next to them
+    // (onFailure) is reached from the seam in CameraBinderTest instead.
     LaunchedEffect(hasPermission) {
         if (!hasPermission) return@LaunchedEffect
         val future = ProcessCameraProvider.getInstance(context)
