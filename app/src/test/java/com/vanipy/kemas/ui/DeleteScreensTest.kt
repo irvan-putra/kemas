@@ -1,5 +1,15 @@
 package com.vanipy.kemas.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import com.vanipy.kemas.testing.pausedSetContent
 import com.vanipy.kemas.testing.press
 import com.vanipy.kemas.testing.settle
@@ -220,5 +230,44 @@ class DeleteScreensTest {
         assertFalse(before.exists())
         compose.onNodeWithText("Visible change: 7.5% of the frame").assertDoesNotExist()
         compose.onNodeWithText("Start a check - take BEFORE photo").assertIsDisplayed()
+    }
+
+    /**
+     * The area dialog is open when the screen is recomposed with a different version - the state
+     * the compiler's change check asks about while the dialog's group is on screen.
+     */
+    @Test
+    fun `the area dialog survives a recomposition with a changed version`() {
+        val store = Store(File(tmp.root, "data.json"))
+        val area = store.addArea("Kitchen")
+        compose.pausedSetContent {
+            var version by remember { mutableIntStateOf(0) }
+            var demo by remember { mutableStateOf(false) }
+            Column {
+                Box(Modifier.weight(1f)) {
+                    HomeScreen(
+                        store = store,
+                        version = version,
+                        onOpenArea = {},
+                        onAreaAdded = {},
+                        onAreaDeleted = { version++ },
+                        demoOn = demo,
+                        onToggleDemo = { demo = !demo },
+                    )
+                }
+                TextButton(onClick = { demo = !demo; version++ }) { Text("bump") }
+                Text("version $version")
+            }
+        }
+        compose.press("Delete")
+        compose.onNodeWithText("Delete Kitchen?").assertIsDisplayed()
+
+        // a check lands while the dialog is open, so the message it shows changes
+        store.createSession(area.id, "/photos/before.jpg")
+        compose.press("bump")
+        compose.settle()
+
+        compose.onNodeWithText("version 1").assertIsDisplayed()
+        compose.onNodeWithText("Delete Kitchen?").assertIsDisplayed()
     }
 }
