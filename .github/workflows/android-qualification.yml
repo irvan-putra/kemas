@@ -77,6 +77,19 @@ jobs:
             tools/coverage-baseline.json
           if-no-files-found: warn
           retention-days: 7
+      # The XML names the line a miss is on and stops there; which arm of a
+      # branch is missing is only in the HTML report. Without it a red gate says
+      # "1 branch missed at line 184" and leaves the reader to guess which side,
+      # which is a red that names where but not what. Short retention: it is a
+      # working file for whoever is closing the gap, not a record.
+      - name: Upload the coverage report as a page
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kemas-coverage-html-${{ github.sha }}
+          path: app/build/reports/jacoco/jacocoTestReport/html
+          if-no-files-found: warn
+          retention-days: 3
 
       - name: Assemble debug APK
         if: always() && !cancelled()
