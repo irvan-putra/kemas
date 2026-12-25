@@ -36,6 +36,15 @@ jobs:
 
       - name: Record Paparazzi snapshots
         run: ./gradlew --no-daemon recordPaparazziDebug
+      - name: Keep the execution data from the record run
+        if: always() && !cancelled()
+        run: |
+          mkdir -p app/build/jacoco-parts
+          for f in app/build/jacoco/testDebugUnitTest.exec \
+                   app/build/outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec; do
+            if [ -f "$f" ]; then cp "$f" "app/build/jacoco-parts/1-record.exec"; fi
+          done
+
       - name: Upload recorded snapshots
         uses: actions/upload-artifact@v4
         with:
@@ -49,16 +58,36 @@ jobs:
       - name: Verify Paparazzi snapshots
         if: always() && !cancelled()
         run: ./gradlew --no-daemon verifyPaparazziDebug
+      - name: Keep the execution data from the verify run
+        if: always() && !cancelled()
+        run: |
+          mkdir -p app/build/jacoco-parts
+          for f in app/build/jacoco/testDebugUnitTest.exec \
+                   app/build/outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec; do
+            if [ -f "$f" ]; then cp "$f" "app/build/jacoco-parts/2-verify.exec"; fi
+          done
+
 
       - name: Run unit tests
         if: always() && !cancelled()
         run: ./gradlew --no-daemon testDebugUnitTest
+      - name: Keep the execution data from the unit tests run
+        if: always() && !cancelled()
+        run: |
+          mkdir -p app/build/jacoco-parts
+          for f in app/build/jacoco/testDebugUnitTest.exec \
+                   app/build/outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec; do
+            if [ -f "$f" ]; then cp "$f" "app/build/jacoco-parts/3-unit.exec"; fi
+          done
+
 
       # The coverage gate. tools/coverage-ratchet.py reads the JaCoCo report and
       # fails the build when a file covers less than it did, or when the suite is
-      # below 100% of any of the four measures. The report task reads
-      # app/build/jacoco-parts/*.exec as well, which is where a split local run
-      # leaves its parts, so a runner measures the same thing a person does.
+      # below 100% of any of the four measures. Every Gradle invocation above
+      # writes the same execution-data path, so each one is copied into
+      # app/build/jacoco-parts first and the report merges the parts: without
+      # that, the report measured whichever run happened to write the file last,
+      # and a runner reported a third of the coverage a person saw.
       - name: Coverage gate
         if: always() && !cancelled()
         run: |
