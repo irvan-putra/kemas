@@ -215,4 +215,14 @@ class StoreTest {
 
         assertEquals(0, store(file).streakDays(now))
     }
+
+    @Test
+    fun `an area with no checks of its own has none open while another area has one`() {
+        val file = dbWith(
+            """{"id":"open","areaId":"a1","beforePath":"/one.jpg","createdAt":1000}""",
+        )
+
+        assertNull("a2 has no session at all", store(file).openSessionFor("a2"))
+        assertEquals("open", store(file).openSessionFor("a1")?.id)
+    }
 }
