@@ -1,9 +1,9 @@
 {
  "totals": {
-  "instructions": 9757,
-  "branches": 342,
-  "functions": 247,
-  "lines": 812
+  "instructions": 9932,
+  "branches": 350,
+  "functions": 256,
+  "lines": 830
  },
  "files": {
   "instructions": {
@@ -16,9 +16,9 @@
    "com/vanipy/kemas/data/SampleData.kt": 107,
    "com/vanipy/kemas/data/Store.kt": 765,
    "com/vanipy/kemas/demo/DemoMode.kt": 21,
-   "com/vanipy/kemas/ui/App.kt": 5208,
+   "com/vanipy/kemas/ui/App.kt": 5379,
    "com/vanipy/kemas/ui/Bitmaps.kt": 210,
-   "com/vanipy/kemas/ui/Camera.kt": 1136,
+   "com/vanipy/kemas/ui/Camera.kt": 1140,
    "com/vanipy/kemas/ui/CameraBinder.kt": 30,
    "com/vanipy/kemas/ui/ProcessCameraProviderBinding.kt": 29,
    "com/vanipy/kemas/widget/KemasWidgetProvider.kt": 775
@@ -30,9 +30,9 @@
    "com/vanipy/kemas/analysis/YoloDecoder.kt": 18,
    "com/vanipy/kemas/data/SampleData.kt": 8,
    "com/vanipy/kemas/data/Store.kt": 24,
-   "com/vanipy/kemas/ui/App.kt": 144,
+   "com/vanipy/kemas/ui/App.kt": 149,
    "com/vanipy/kemas/ui/Bitmaps.kt": 8,
-   "com/vanipy/kemas/ui/Camera.kt": 34,
+   "com/vanipy/kemas/ui/Camera.kt": 37,
    "com/vanipy/kemas/widget/KemasWidgetProvider.kt": 61
   },
   "functions": {
@@ -45,7 +45,7 @@
    "com/vanipy/kemas/data/SampleData.kt": 8,
    "com/vanipy/kemas/data/Store.kt": 45,
    "com/vanipy/kemas/demo/DemoMode.kt": 2,
-   "com/vanipy/kemas/ui/App.kt": 110,
+   "com/vanipy/kemas/ui/App.kt": 119,
    "com/vanipy/kemas/ui/Bitmaps.kt": 4,
    "com/vanipy/kemas/ui/Camera.kt": 25,
    "com/vanipy/kemas/ui/CameraBinder.kt": 2,
@@ -62,7 +62,7 @@
    "com/vanipy/kemas/data/SampleData.kt": 13,
    "com/vanipy/kemas/data/Store.kt": 94,
    "com/vanipy/kemas/demo/DemoMode.kt": 4,
-   "com/vanipy/kemas/ui/App.kt": 331,
+   "com/vanipy/kemas/ui/App.kt": 349,
    "com/vanipy/kemas/ui/Bitmaps.kt": 29,
    "com/vanipy/kemas/ui/Camera.kt": 90,
    "com/vanipy/kemas/ui/CameraBinder.kt": 7,
