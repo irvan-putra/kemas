@@ -104,14 +104,17 @@ class DeleteScreensTest {
         val session = store.createSession(area.id, before.absolutePath)
         store.completeSession(session.id, after.absolutePath, null, 12.5f, null)
         var changed = 0
+        compose.mainClock.autoAdvance = false
         compose.setContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 0,
                 onTakeBefore = {}, onTakeAfter = {}, onOpenSession = {}, onChanged = { changed++ },
             )
         }
+        compose.mainClock.advanceTimeByFrame()
 
         compose.onNodeWithText("Delete").performClick()
+        compose.mainClock.advanceTimeByFrame()
         compose.onNodeWithText("Delete this check?").assertIsDisplayed()
         compose.onNodeWithText("Its photos are deleted from this phone with it. This cannot be undone.")
             .assertIsDisplayed()
@@ -131,15 +134,19 @@ class DeleteScreensTest {
         val session = store.createSession(area.id, before.absolutePath)
         store.completeSession(session.id, "/photos/after.jpg", null, 4f, null)
         var changed = 0
+        compose.mainClock.autoAdvance = false
         compose.setContent {
             AreaScreen(
                 store = store, areaId = area.id, version = 0,
                 onTakeBefore = {}, onTakeAfter = {}, onOpenSession = {}, onChanged = { changed++ },
             )
         }
+        compose.mainClock.advanceTimeByFrame()
 
         compose.onNodeWithText("Delete").performClick()
+        compose.mainClock.advanceTimeByFrame()
         compose.onNodeWithText("Cancel").performClick()
+        compose.mainClock.advanceTimeBy(1_000)
 
         assertEquals(0, changed)
         assertEquals(session.id, store.session(session.id)?.id)
@@ -152,6 +159,9 @@ class DeleteScreensTest {
         val area = store.addArea("Kitchen")
         val before = photo("before.jpg")
         val session = store.createSession(area.id, before.absolutePath)
+        // The clock is the test's, not the rule's: an animation that has not settled must not
+        // decide whether this test can press a button.
+        compose.mainClock.autoAdvance = false
         // No callback passed: the screen's own default has to be enough to delete with.
         compose.setContent {
             AreaScreen(
@@ -159,9 +169,12 @@ class DeleteScreensTest {
                 onTakeBefore = {}, onTakeAfter = {}, onOpenSession = {},
             )
         }
+        compose.mainClock.advanceTimeByFrame()
 
         compose.onNodeWithText("Delete this check").performClick()
+        compose.mainClock.advanceTimeByFrame()
         compose.onNodeWithText("Delete it").performClick()
+        compose.mainClock.advanceTimeBy(1_000)
 
         assertNull(store.session(session.id))
         assertFalse(before.exists())
