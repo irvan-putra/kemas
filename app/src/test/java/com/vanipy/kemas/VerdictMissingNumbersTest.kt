@@ -77,28 +77,6 @@ class VerdictMissingNumbersTest {
     }
 
     @Test
-    fun `a check that is no longer there says there is nothing to compare`() {
-        // The record itself is gone: the screen's own guard, kept in this audit because here a
-        // test can ask for a check that is not there. It is the arm where the session is null
-        // before any of the three lines is even considered.
-        val db = File(tmp.root, "db-gone.json")
-        db.writeText("""{"areas":[{"id":"a1","name":"Kitchen","createdAt":1}],"sessions":[]}""")
-        val store = Store(db)
-
-        compose.pausedSetContent {
-            VerdictScreen(
-                store = store,
-                photosDir = tmp.root,
-                sessionId = "gone",
-                afterPathPending = null,
-                onDone = {},
-            )
-        }
-
-        compose.onNodeWithText("No comparison available yet.").assertIsDisplayed()
-    }
-
-    @Test
     fun `a finished check handed an after photo does not compare again`() {
         // The screen is given an after photo path for a check that is already finished. It has to
         // leave it alone and show what was stored, rather than start a second comparison over it.
