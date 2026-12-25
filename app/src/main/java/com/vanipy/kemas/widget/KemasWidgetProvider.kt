@@ -53,6 +53,16 @@ class KemasWidgetProvider : AppWidgetProvider() {
             fun file(path: String): Bitmap?
 
             object Real : WidgetImages {
+                /**
+                 * A stated limit, not a test gap. JaCoCo reports five instructions missed on the
+                 * `use` line inside this function. They are the inlined `use`'s close-on-exception
+                 * path - bytecode 84-103: the catch that records the throwable, `closeFinally`, and
+                 * the rethrow after it. That path runs only if the block itself throws, and the
+                 * block is `BitmapFactory.decodeStream`, which returns null on a bad stream rather
+                 * than throwing. So the platform does not produce the case, and the instructions
+                 * cannot be covered without restructuring production code to chase Kotlin's own
+                 * stdlib frames. Left as it is, with the reason written here.
+                 */
                 override fun asset(c: Context, name: String): Bitmap? =
                     c.assets.open(name).use { input ->
                         BitmapFactory.decodeStream(input)
