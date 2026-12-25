@@ -1,7 +1,17 @@
 package com.vanipy.kemas
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import com.vanipy.kemas.testing.pausedSetContent
 import com.vanipy.kemas.testing.press
+import com.vanipy.kemas.testing.settle
 import android.Manifest
 import android.graphics.Bitmap
 import androidx.compose.ui.test.assertIsDisplayed
@@ -117,6 +127,44 @@ class CaptureScreenTest {
         }
 
         compose.onNodeWithText("Take the AFTER photo from the same spot").assertIsDisplayed()
+        compose.onNodeWithText("Take photo").assertIsEnabled()
+    }
+
+    /**
+     * The screen recomposed with a different value for its last parameter - the state the
+     * compiler's change check asks about - and it still shows what it should.
+     */
+    @Test
+    fun `the camera screen survives a recomposition with a changed request flag`() {
+        val photo = File(tmp.root, "before.jpg")
+        compose.pausedSetContent {
+            var ask by remember { mutableStateOf(true) }
+            // callbacks built inline around a value that changes, so they are new instances on
+            // every composition, the way a caller's are when they close over changing data
+            val builtAt = System.nanoTime()
+            Column {
+                Box(Modifier.weight(1f)) {
+                    CaptureScreen(
+                        title = "Take the BEFORE photo",
+                        ghostPath = null,
+                        photoFile = photo,
+                        onCaptured = { builtAt.let { } },
+                        onCancel = {},
+                        shutter = { _, _, _, _ -> builtAt.let { } },
+                        cameraPermission = { true },
+                        requestPermission = ask,
+                    )
+                }
+                TextButton(onClick = { ask = !ask }) { Text("flip") }
+                Text("ask $ask")
+            }
+        }
+        compose.onNodeWithText("Take photo").assertIsEnabled()
+
+        compose.press("flip")
+        compose.settle()
+
+        compose.onNodeWithText("ask false").assertIsDisplayed()
         compose.onNodeWithText("Take photo").assertIsEnabled()
     }
 }
