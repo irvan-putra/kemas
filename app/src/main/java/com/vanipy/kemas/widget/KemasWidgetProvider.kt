@@ -84,12 +84,27 @@ class KemasWidgetProvider : AppWidgetProvider() {
                             ?.let { Bitmap.createScaledBitmap(it, THUMB_W, THUMB_H, true) }
                     }
 
-                override fun file(path: String): Bitmap? {
+                override fun file(path: String): Bitmap? = file(path) { p, o -> BitmapFactory.decodeFile(p, o) }
+
+                /**
+                 * The two questions the platform is asked, with the second one a parameter.
+                 *
+                 * A file can answer the first and fail the second: a picture whose header reports a
+                 * width and whose image data does not decode comes back null after the width was
+                 * read, and the widget must show nothing rather than a thumbnail built from a width
+                 * alone. No file the JVM can be handed produces that answer - Robolectric reports no
+                 * width for every truncated image, so it never gets past the guard - so the second
+                 * call is a parameter and a test supplies the null.
+                 */
+                internal fun file(
+                    path: String,
+                    decode: (String, BitmapFactory.Options) -> Bitmap?,
+                ): Bitmap? {
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     BitmapFactory.decodeFile(path, bounds)
                     val sample = sampleFor(bounds.outWidth) ?: return null
                     val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-                    return BitmapFactory.decodeFile(path, opts)
+                    return decode(path, opts)
                         ?.let { Bitmap.createScaledBitmap(it, THUMB_W, THUMB_H, true) }
                 }
             }

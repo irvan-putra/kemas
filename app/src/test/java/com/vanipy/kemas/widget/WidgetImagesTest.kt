@@ -80,6 +80,23 @@ class WidgetImagesTest {
     }
 
     @Test
+    fun `a picture whose header reads but whose pixels do not decode shows nothing`() {
+        // The guard asks the platform twice: once for the width, which sets the sample factor, and
+        // once for the pixels. A file can answer the first and fail the second, and the widget must
+        // show nothing rather than a thumbnail built from a width it could read. The file here is a
+        // real photo, so the width is real; the second answer is the one a device gives for a photo
+        // cut off mid-scan, and the platform is what supplies it there.
+        val file = tmp.newFile("photo.jpg")
+        val bmp = Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888)
+        file.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+
+        assertNull(
+            "the width is readable and the pixels are not, so there is no picture to show",
+            WidgetImages.Real.file(file.absolutePath) { _, _ -> null },
+        )
+    }
+
+    @Test
     fun `a file that is not an image comes back as nothing rather than throwing`() {
         val file = tmp.newFile("notes.txt")
         file.writeText("this is not a photo")
