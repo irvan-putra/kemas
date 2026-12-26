@@ -60,13 +60,18 @@ class CaptureInstrumentedTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("Take the AFTER photo from the same spot").assertExists()
-        // The shutter is disabled until the camera is bound, so wait for it rather than tapping
-        // a dead button: the binding is asynchronous and the emulator is slow.
+        // The shutter is disabled until the camera is bound, so wait for the binding to finish
+        // either way: the shutter becomes enabled, or the app says the camera would not open.
+        // Waiting only for the shutter turned a binding that failed into a bare timeout, with
+        // nothing in it to say whether the device was slow or the camera never came up.
         compose.waitUntil(timeoutMillis = WAIT_FOR_THE_DEVICE) {
-            compose.onAllNodesWithText("Take photo").fetchSemanticsNodes().any { node ->
-                !node.config.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled)
-            }
+            shutterIsEnabled() || cameraErrors().isNotEmpty()
         }
+        org.junit.Assert.assertTrue(
+            "the camera did not bind on this device: ${cameraErrors()}; " +
+                "cameras on the device: ${cameraInventory()}",
+            cameraErrors().isEmpty(),
+        )
         compose.onNodeWithText("Take photo").performClick()
 
         // Wait for either outcome, then say which one happened: a camera that will not open is a
@@ -127,6 +132,16 @@ class CaptureInstrumentedTest {
     }
 
     /** The device's cameras and what each reports, for the failure message. */
+    private fun shutterIsEnabled(): Boolean =
+        compose.onAllNodesWithText("Take photo").fetchSemanticsNodes().any { node ->
+            !node.config.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled)
+        }
+
+    private fun cameraErrors(): List<String> =
+        compose.onAllNodesWithText("Camera error:", substring = true)
+            .fetchSemanticsNodes()
+            .map { node -> node.config.toString() }
+
     private fun cameraInventory(): String = runCatching {
         val manager = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
             .targetContext.getSystemService(android.content.Context.CAMERA_SERVICE)

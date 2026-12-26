@@ -14,4 +14,15 @@ set -eu
 adb shell getprop sys.boot_completed | tr -d '\r' | grep -q 1 \
   || { echo "::error::the emulator did not boot, so the cached AVD is not usable"; exit 1; }
 
-./gradlew --no-daemon createDebugAndroidTestCoverageReport
+# A failing device test says only that it timed out. Why is in the device's own log, so a failure
+# prints the camera's part of it before the run goes red: without it there is no way to tell a slow
+# emulator from a camera that never came up.
+./gradlew --no-daemon createDebugAndroidTestCoverageReport || {
+  echo "::group::the camera's log from the device"
+  adb logcat -d -v brief 2>/dev/null \
+    | grep -iE 'camera|camerax|bindToLifecycle|UseCase|ImageCapture' \
+    | tail -150 || true
+  echo "::endgroup::"
+  echo "::error::the device tests failed; the camera's log is in the group above"
+  exit 1
+}
