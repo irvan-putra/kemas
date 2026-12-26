@@ -81,6 +81,34 @@ class CaptureWalkTest {
     }
 
     @Test
+    fun `a shutter that cannot write says so and starts no check`() {
+        val store = store()
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.CAMERA)
+        compose.pausedSetContent {
+            App(
+                store = store,
+                photosDir = photos(),
+                capture = { _, onError -> onError("no space left on the phone") },
+                startBound = true,
+                requestPermission = false,
+            )
+        }
+
+        compose.onNodeWithText("Area name (e.g. desk)").performTextInput("desk")
+        compose.press("Add")
+        compose.settle()
+        compose.press("desk")
+        compose.settle()
+        compose.press("Start a check - take BEFORE photo")
+        compose.settle()
+        compose.press("Take photo")
+        compose.settle()
+
+        compose.onNodeWithText("Camera error: no space left on the phone").assertIsDisplayed()
+        assertEquals("no check was started", 0, store.sessionsFor(store.areas().single().id).size)
+    }
+
+    @Test
     fun `an after photo handed back by the shutter finishes the check and opens the verdict`() {
         val store = store()
         var handed = 0

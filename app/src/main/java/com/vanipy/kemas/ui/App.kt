@@ -60,7 +60,7 @@ sealed interface Screen {
     data object Home : Screen
     data class AreaDetail(val areaId: String) : Screen
     data class CaptureBefore(val areaId: String) : Screen
-    data class CaptureAfter(val areaId: String, val sessionId: String) : Screen
+    data class CaptureAfter(val sessionId: String) : Screen
     data class Verdict(val sessionId: String) : Screen
 }
 
@@ -138,7 +138,7 @@ fun App(
             areaId = screen.areaId,
             version = version,
             onTakeBefore = { stack.add(Screen.CaptureBefore(screen.areaId)) },
-            onTakeAfter = { sessionId -> stack.add(Screen.CaptureAfter(screen.areaId, sessionId)) },
+            onTakeAfter = { sessionId -> stack.add(Screen.CaptureAfter(sessionId)) },
             onOpenSession = { stack.add(Screen.Verdict(it)) },
             onChanged = { version++ },
         )
