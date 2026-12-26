@@ -97,8 +97,13 @@ fun AppSafeArea(
 }
 
 @Composable
-fun App(store: Store, photosDir: File) {
-    val stack = remember { mutableStateListOf<Screen>(Screen.Home) }
+fun App(
+    store: Store,
+    photosDir: File,
+    // The screens on top of each other, Home first. A parameter so a test can walk into the app
+    // and hand it the events a phone's camera delivers; the app itself always starts at Home.
+    stack: MutableList<Screen> = remember { mutableStateListOf<Screen>(Screen.Home) },
+) {
     // Bumped whenever the store changes so lists re-read.
     var version by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
