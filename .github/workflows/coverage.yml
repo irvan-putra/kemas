@@ -203,21 +203,11 @@ jobs:
         if: always() && github.event_name != 'pull_request'
         run: |
           xml=$(find . -name 'jacocoTestReport.xml' -print -quit)
-          test -n "$xml" || { echo "no jacoco report found, so nothing was recorded"; exit 1; }
-          python3 tools/coverage_point.py --jacoco "$xml"
-          git config user.name irvan-putra
-          git config user.email irvan.putra@gmail.com
-          git add coverage-history.json
-          if git diff --cached --quiet; then echo "this run is already recorded"; exit 0; fi
-          git commit -q -m "chore: record this run's coverage (2)"
-          if git push -q; then echo pushed; exit 0; fi
-          # Two runs of the same commit can race for this one file, and the second push is
-          # rejected as non-fast-forward (sapi, 2026-12-26 19:18). Take the remote record,
-          # re-apply this run's point (the appender is idempotent on the run id), push again.
-          git fetch -q origin main
-          git reset -q --soft origin/main
-          git checkout -q origin/main -- coverage-history.json
-          python3 tools/coverage_point.py --jacoco "$xml"
-          git add coverage-history.json
-          git commit -q -m "chore: record this run's coverage (2)" || true
-          git push
+          # A run whose report is missing is already red above; this step says so and stops
+          # rather than adding a second red for the same cause.
+          test -n "$xml" || { echo "no jacoco report found, so nothing was recorded"; exit 0; }
+          # The push goes through the retrying appender: two runs of one commit race for this
+          # single file, and the plain second push is rejected as non-fast-forward (sapi,
+          # 2026-12-26 19:18; kemas, 19:35). The appender moves onto the remote head, re-applies
+          # this run's point (idempotent on the run id) and fails only when no attempt lands.
+          sh ci/record-coverage.sh python3 tools/coverage_point.py --jacoco "$xml"
