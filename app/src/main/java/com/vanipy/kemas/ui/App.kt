@@ -70,6 +70,18 @@ sealed interface Screen {
  * a phone the camera is what calls them, and a test can call them directly instead of waiting for a
  * camera that a JVM does not have.
  */
+/**
+ * Leaves the screen on top of the stack.
+ *
+ * A callback that arrives after its screen was already left — the shutter answering after a
+ * Cancel, or after Back out of the camera — has nothing to leave, and popping Home would empty
+ * the stack: the next recomposition reads `stack.last()` on nothing and the app dies with
+ * `NoSuchElementException: List is empty`. That is what Bombadil found on the emulator (issue #6).
+ */
+internal fun popScreen(stack: MutableList<Screen>) {
+    if (stack.size > 1) stack.removeAt(stack.lastIndex)
+}
+
 internal fun captureBeforeDone(
     store: Store,
     areaId: String,
@@ -77,14 +89,19 @@ internal fun captureBeforeDone(
     stack: MutableList<Screen>,
     onChanged: () -> Unit,
 ) {
+    // The camera can answer after its screen is gone. The photo then belongs to a screen nobody is
+    // looking at any more: it starts no check, and it leaves whatever is on screen alone.
+    if (stack.lastOrNull() != Screen.CaptureBefore(areaId)) return
     store.createSession(areaId, path)
     onChanged()
-    stack.removeAt(stack.lastIndex)
+    popScreen(stack)
 }
 
 internal fun captureAfterDone(sessionId: String, stack: MutableList<Screen>, onChanged: () -> Unit) {
+    val top = stack.lastOrNull()
+    if (top !is Screen.CaptureAfter || top.sessionId != sessionId) return
     onChanged()
-    stack.removeAt(stack.lastIndex)
+    popScreen(stack)
     stack.add(Screen.Verdict(sessionId))
 }
 
@@ -109,7 +126,7 @@ fun App(
     val context = LocalContext.current
     var demoOn by remember { mutableStateOf(DemoMode.isOn(context)) }
 
-    BackHandler(enabled = stack.size > 1) { stack.removeAt(stack.lastIndex) }
+    BackHandler(enabled = stack.size > 1) { popScreen(stack) }
 
     when (val screen = stack.last()) {
         Screen.Home -> HomeScreen(
@@ -138,19 +155,19 @@ fun App(
             ghostPath = null,
             photoFile = File(photosDir, "before-${System.currentTimeMillis()}.jpg"),
             onCaptured = { path -> captureBeforeDone(store, screen.areaId, path, stack) { version++ } },
-            onCancel = { stack.removeAt(stack.lastIndex) },
+            onCancel = { popScreen(stack) },
         )
         is Screen.CaptureAfter -> {
             val session = store.session(screen.sessionId)
             if (session == null) {
-                androidx.compose.runtime.LaunchedEffect(Unit) { stack.removeAt(stack.lastIndex) }
+                androidx.compose.runtime.LaunchedEffect(Unit) { popScreen(stack) }
             } else {
                 CaptureScreen(
                     title = "Take the AFTER photo from the same spot",
                     ghostPath = session.beforePath,
                     photoFile = File(photosDir, "after-${session.id}.jpg"),
                     onCaptured = { captureAfterDone(session.id, stack) { version++ } },
-                    onCancel = { stack.removeAt(stack.lastIndex) },
+                    onCancel = { popScreen(stack) },
                 )
             }
         }
@@ -161,7 +178,7 @@ fun App(
             afterPathPending = File(photosDir, "after-${screen.sessionId}.jpg").takeIf { it.exists() }?.absolutePath,
             onDone = {
                 version++
-                stack.removeAt(stack.lastIndex)
+                popScreen(stack)
             },
         )
     }
