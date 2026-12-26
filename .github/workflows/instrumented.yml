@@ -60,11 +60,17 @@ jobs:
         if: always()
         run: |
           mkdir -p app/build/jacoco-parts
-          found=0
-          for f in app/build/outputs/code_coverage/debugAndroidTest/connected/*.ec; do
-            [ -f "$f" ] && cp "$f" app/build/jacoco-parts/4-instrumented.exec && found=1
-          done
-          [ "$found" = 1 ] || echo "::warning::the device run wrote no coverage file"
+          # Ask the build where it put the data rather than guessing the path: the report task names
+          # its own directory, and a glob that misses writes no artifact and hands the gate the unit
+          # half alone - which is a gate that passes on the half it can see.
+          f=$(find app/build -name '*.ec' -o -name '*.exec' | grep -v jacoco-parts | head -1)
+          if [ -n "$f" ]; then
+            cp "$f" app/build/jacoco-parts/4-instrumented.exec
+            echo "device coverage from $f ($(wc -c < "$f") bytes)"
+          else
+            echo "::error::the device run wrote no coverage file"
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
