@@ -93,6 +93,19 @@ class WidgetPhotoFailuresTest {
     }
 
     @Test
+    fun `a photo the app is not allowed to read leaves no thumbnail`() {
+        val photo = File(tmp.root, "locked.png")
+        val bitmap = Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888)
+        photo.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        assertTrue("the test can take the permission away", photo.setReadable(false))
+
+        assertNull(
+            "opening it throws rather than decoding to nothing",
+            KemasWidgetProvider.loadScaled(photo.absolutePath),
+        )
+    }
+
+    @Test
     fun `a photo that ends halfway through leaves no thumbnail`() {
         val full = File(tmp.root, "full.jpg")
         val bitmap = Bitmap.createBitmap(320, 240, Bitmap.Config.ARGB_8888)
