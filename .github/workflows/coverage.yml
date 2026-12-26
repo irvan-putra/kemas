@@ -33,7 +33,10 @@ concurrency:
 jobs:
   unit:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The unit suite takes about half an hour on a two-core runner, so a thirty-minute ceiling
+    # killed it at the wall every time and the run showed up as cancelled rather than as the
+    # timeout it was. The ceiling is a guard against a hung run, not a budget the suite has to fit.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
