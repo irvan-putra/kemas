@@ -35,6 +35,17 @@ android {
         }
     }
 
+    buildTypes {
+        debug {
+            // The instrumented run measures the app's own code on a device, which is where the
+            // model, the camera binding and the Compose-generated lambdas can only run. Both of
+            // these are needed: enableAndroidTestCoverage alone makes the device run write
+            // nothing, because it is the androidTest APK that has to be built for coverage.
+            enableAndroidTestCoverage = true
+            isTestCoverageEnabled = true
+        }
+    }
+
     buildFeatures {
         compose = true
     }

@@ -129,7 +129,7 @@ jobs:
           disable-animations: true
           # A back camera has to exist: the capture screen binds a preview and a capture use case
           # to it, and that path is the one with the model behind it. emulated, not virtualscene,
-          # for the reason .github/workflows/instrumented.yml gives: virtualscene renders through
+          # for the reason the coverage workflow's device job gives: virtualscene renders through
           # the GPU and this job runs headless on swiftshader.
           emulator-options: >-
             -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim

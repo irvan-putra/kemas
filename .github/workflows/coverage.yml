@@ -1,12 +1,20 @@
 name: coverage
 
-# The coverage gate on its own: the unit tests, the JaCoCo report, then tools/coverage-gate.py, which
-# requires 100 on all four measures over everything this repository writes - tests included - and
-# prints the figure beside the total. Deploys wait on this workflow rather than running beside it.
+# The coverage gate: 100 on instructions, branches, functions and lines over everything this
+# repository writes, measured where each part of it can run.
 #
-# The threshold is the whole gate: there is no baseline and no ratchet. A recorded figure can only
-# hold a lower bar than 100, and one that has to be raised by hand is a second gate that can be
-# left behind (Irvan, 2026-12-26).
+# Two jobs measure, in parallel, because they measure different things and neither needs the other:
+#
+#   unit    the JVM unit tests, which is most of the app
+#   device  an emulator running the instrumented tests with coverage on, which is the only place
+#           ModelRunner (TensorFlow Lite has no desktop library), CameraBinder (needs a camera) and
+#           the Compose-generated lambdas can run
+#
+# The gate job merges both and holds the one figure at 100. Running them beside each other keeps a
+# push at about the length of the device job instead of stacking the two.
+#
+# There is no baseline and no ratchet: 100 is the whole rule, so there is nothing to raise by hand
+# and nothing that can sit behind.
 on:
   push:
     branches: [main]
@@ -23,9 +31,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  gate:
+  unit:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -34,7 +42,142 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
       - run: chmod +x ./gradlew
-      - name: Unit tests and the JaCoCo report
-        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:jacocoTestReport
+      - name: Unit tests
+        run: ./gradlew --no-daemon :app:testDebugUnitTest
+      # The gate job merges this with the device data, so what travels is the execution data and
+      # not a report made from half the run.
+      - name: Keep the unit coverage
+        run: |
+          mkdir -p unit-coverage
+          find app/build -name '*.exec' -not -path '*/jacoco-parts/*' -exec cp {} unit-coverage/ \;
+          ls -l unit-coverage/
+          [ -n "$(ls -A unit-coverage)" ] || { echo "::error::the unit run wrote no coverage data"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kemas-unit-coverage
+          path: unit-coverage/
+          if-no-files-found: error
+          retention-days: 7
+
+  device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      # Named here rather than read from the runner's environment so the cache paths below are
+      # explicit: a cached image that is not where this says is a cache miss, not a silent install.
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      ANDROID_HOME: /usr/local/lib/android/sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x ./gradlew
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # The image and the AVD change only when this key changes, so the sdkmanager install and the
+      # AVD creation are paid once instead of on every push. A cache that produces an AVD the
+      # emulator cannot boot fails the run (the boot check below), it does not fall back silently.
+      - name: Cache the emulator image and the AVD
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/android/sdk/system-images/android-34/google_apis/x86_64
+            /usr/local/lib/android/sdk/emulator
+            ~/.android/avd
+          key: emulator-android-34-google_apis-x86_64-pixel_6-v1
+      - name: Run the instrumented tests with coverage
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 300
+          # A back camera has to exist: the capture test binds a preview and a capture use case to
+          # it and presses the shutter, which is what covers ui/CameraBinder.kt. emulated, not
+          # virtualscene, for the reason it always was: the scene camera renders through the GPU and
+          # this job runs headless on swiftshader.
+          emulator-options: >-
+            -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+            -camera-back emulated -camera-front none
+          # The coverage report task is the one that runs the device tests with coverage on and
+          # leaves the execution data behind; connectedDebugAndroidTest runs them without writing
+          # any.
+          script: |
+            set -e
+            adb shell getprop sys.boot_completed | tr -d '\r' | grep -q 1 \
+              || { echo "::error::the emulator did not boot, so the cached AVD is not usable"; exit 1; }
+            ./gradlew --no-daemon createDebugAndroidTestCoverageReport
+      - name: Keep the device coverage
+        if: always()
+        run: |
+          mkdir -p device-coverage
+          # Ask the build where it put the data rather than guessing the path: a glob that misses
+          # writes no artifact and hands the gate the unit half alone, which is a gate that passes
+          # on the half it can see.
+          f=$(find app/build -name '*.ec' -o -name '*.exec' | grep -v 'jacoco-parts\|unit-coverage' | head -1)
+          if [ -n "$f" ]; then
+            cp "$f" device-coverage/device.exec
+            echo "device coverage from $f ($(wc -c < "$f") bytes)"
+          else
+            echo "::error::the device run wrote no coverage data"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kemas-instrumented-coverage
+          path: device-coverage/
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kemas-instrumented-report
+          path: app/build/reports/androidTests/connected/
+          if-no-files-found: warn
+          retention-days: 7
+
+  gate:
+    needs: [unit, device]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      # Both halves into the directory the report task already reads beside the unit data.
+      - uses: actions/download-artifact@v4
+        with:
+          name: kemas-unit-coverage
+          path: app/build/jacoco-parts
+      - uses: actions/download-artifact@v4
+        with:
+          name: kemas-instrumented-coverage
+          path: app/build/jacoco-parts
+      - run: chmod +x ./gradlew
+      - name: The merged JaCoCo report
+        # The unit tests already ran in their own job; this only reads their data, so the report is
+        # the one figure over both halves.
+        run: ./gradlew --no-daemon :app:jacocoTestReport -x testDebugUnitTest
       - name: Coverage gate
         run: python3 tools/coverage-gate.py
+      # A red gate has to say which classes are short, and the log only carries the totals.
+      - name: Keep the coverage report the gate read
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kemas-coverage-report
+          path: app/build/reports/jacoco/
+          if-no-files-found: warn
+          retention-days: 7
