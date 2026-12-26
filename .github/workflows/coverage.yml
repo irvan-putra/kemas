@@ -148,6 +148,11 @@ jobs:
     needs: [unit, device]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # The one job that pushes: it commits this run's coverage point. The two jobs that
+    # measure stay read-only, and the top-level contents: read is what made the bot's
+    # push a 403 and left kemas with no point at all (found 2026-12-26 19:35).
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
