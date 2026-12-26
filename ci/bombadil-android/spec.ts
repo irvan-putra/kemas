@@ -6,7 +6,7 @@
 // the app's own logcat errors. The properties below read that state. They are the app's
 // promises rather than a tour of its screens: a crash is a bug wherever it happens, the app
 // belongs in front, and Delete is the one destructive control here, so it always asks first.
-import { always, next, type JSON } from "@antithesishq/bombadil";
+import { always, type JSON } from "@antithesishq/bombadil";
 import { actions, extract, string, weighted } from "@antithesishq/bombadil/external";
 
 /** A node as the adb driver reports it. */
@@ -205,7 +205,11 @@ export const deleteAsksBeforeItDeletes = always(() => {
   if (!inApp()) return true;
   const label = tappedLabel.current;
   if (label === null || !ROW_DELETE.test(label)) return true;
-  return next(() => dialogIsUp());
+  // The state that carries a tap is the one the tap produced, so the dialog it opened is up in
+  // this same state. Asking for it in the next state instead demanded the dialog still be up
+  // after the answer was tapped, which is not what the app promises, and it fired on every
+  // delete the first campaign took.
+  return dialogIsUp();
 });
 
 /** Nothing hands off to another app: this app has no business opening one. */
