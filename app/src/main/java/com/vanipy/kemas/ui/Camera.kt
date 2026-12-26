@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -91,6 +92,40 @@ internal fun bindCamera(
 internal fun cameraErrorText(t: Throwable): String =
     "${t.javaClass.name}: ${t.message} <- ${t.cause?.javaClass?.name}: ${t.cause?.message}"
 
+/**
+ * The camera knobs, as one value.
+ *
+ * A phone answers these for itself; a test answers for them instead, because there is no camera
+ * service to ask and no permission dialog to answer. They are one parameter rather than five
+ * because every parameter of a composable becomes a change-check bit and, when it has a default, a
+ * mask bit as well: five separate knobs put a block of generated code on the screen's own signature
+ * line that no test can enter, and bundling them is how that block stops existing instead of being
+ * excused. A test still sets one knob on its own, by naming it here.
+ */
+@Immutable
+data class CameraDeps(
+    // Whether the app may use the camera, and whether it should ask. A phone asks Android; a test
+    // answers for itself and asks nothing, because there is no dialog to answer.
+    val cameraPermission: (android.content.Context) -> Boolean = { ctx ->
+        ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+    },
+    val requestPermission: Boolean = true,
+    // Where the provider comes from. A phone asks CameraX, which completes the future when the
+    // camera is up; a JVM test hands in a future that is already complete, so the callback below
+    // runs for real instead of never. This is the one part of the binding that needs a camera, and
+    // it is the part that is injected rather than waited for.
+    val providerFuture: (android.content.Context) -> ListenableFuture<ProcessCameraProvider> = { ctx ->
+        ProcessCameraProvider.getInstance(ctx)
+    },
+    // The shutter, as one call. A phone hands the photo to CameraX; a test hands one back without a
+    // camera being there. This is the only part of taking a photo that needs hardware.
+    val takePhoto: ((onSaved: (String) -> Unit, onError: (String?) -> Unit) -> Unit)? = null,
+    // Where the screen starts: a phone starts unbound and the bind sets this, a test starts bound
+    // because the bind is exactly what needs the camera service to exist.
+    val initiallyBound: Boolean = false,
+)
+
 @Composable
 fun CaptureScreen(
     title: String,
@@ -98,51 +133,33 @@ fun CaptureScreen(
     photoFile: File,
     onCaptured: (String) -> Unit,
     onCancel: () -> Unit,
-    // Whether the app may use the camera, and whether it should ask. A phone asks Android; a test
-    // answers for itself and asks nothing, because there is no dialog to answer.
-    cameraPermission: (android.content.Context) -> Boolean = { ctx ->
-        ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) ==
-            PackageManager.PERMISSION_GRANTED
-    },
-    requestPermission: Boolean = true,
-    // Where the provider comes from. A phone asks CameraX, which completes the future when the
-    // camera is up; a JVM test hands in a future that is already complete, so the callback below
-    // runs for real instead of never. This is the one part of the binding that needs a camera, and
-    // it is the part that is now injected rather than waited for.
-    providerFuture: (android.content.Context) -> ListenableFuture<ProcessCameraProvider> = { ctx ->
-        ProcessCameraProvider.getInstance(ctx)
-    },
-    // The shutter, as one call. A phone hands the photo to CameraX; a test hands one back without a
-    // camera being there. This is the only part of taking a photo that needs hardware.
-    takePhoto: ((onSaved: (String) -> Unit, onError: (String?) -> Unit) -> Unit)? = null,
-    // Where the screen starts: a phone starts unbound and the bind sets this, a test starts bound
-    // because the bind is exactly what needs the camera service to exist.
-    initiallyBound: Boolean = false,
+    camera: CameraDeps = CameraDeps(),
 ) {
+
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val previewView = remember { PreviewView(context) }
     val imageCapture = remember { ImageCapture.Builder().build() }
-    var hasPermission by remember { mutableStateOf(cameraPermission(context)) }
+    var hasPermission by remember { mutableStateOf(camera.cameraPermission(context)) }
     var error by remember { mutableStateOf<String?>(null) }
     // The shutter waits for the binding. takePicture on an unbound ImageCapture throws
     // "Not bound to a valid Camera", and the binding is asynchronous: a fast tap on a slow
     // phone (and the instrumented test on the emulator) reaches the shutter first. That was
     // the instrumented failure, not a camera the device did not have.
-    var bound by remember { mutableStateOf(initiallyBound) }
+    var bound by remember { mutableStateOf(camera.initiallyBound) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted -> hasPermission = granted }
 
     LaunchedEffect(Unit) {
-        if (shouldAskForCamera(hasPermission, requestPermission)) {
+        if (shouldAskForCamera(hasPermission, camera.requestPermission)) {
             permissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }
 
     LaunchedEffect(hasPermission) {
         if (!hasPermission) return@LaunchedEffect
-        val future = providerFuture(context)
+        val future = camera.providerFuture(context)
         future.addListener({
             bindCamera(future.get(), lifecycleOwner, previewView, imageCapture)
                 .onSuccess { bound = true }
@@ -150,7 +167,7 @@ fun CaptureScreen(
         }, ContextCompat.getMainExecutor(context))
     }
 
-    val shutter: (onSaved: (String) -> Unit, onError: (String?) -> Unit) -> Unit = takePhoto ?: { onSaved, onError ->
+    val shutter: (onSaved: (String) -> Unit, onError: (String?) -> Unit) -> Unit = camera.takePhoto ?: { onSaved, onError ->
         val options = ImageCapture.OutputFileOptions.Builder(photoFile).build()
         imageCapture.takePicture(
             options,

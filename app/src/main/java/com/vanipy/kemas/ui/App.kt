@@ -153,10 +153,12 @@ fun App(
             photoFile = File(photosDir, "before-${System.currentTimeMillis()}.jpg"),
             onCaptured = { path -> captureBeforeDone(store, screen.areaId, path, stack) { version++ } },
             onCancel = { stack.removeAt(stack.lastIndex) },
-            takePhoto = capture,
-            initiallyBound = startBound,
-            cameraPermission = cameraPermission,
-            requestPermission = requestPermission,
+            camera = CameraDeps(
+                cameraPermission = cameraPermission,
+                requestPermission = requestPermission,
+                takePhoto = capture,
+                initiallyBound = startBound,
+            ),
         )
         is Screen.CaptureAfter -> {
             val session = store.session(screen.sessionId)
@@ -169,10 +171,12 @@ fun App(
                     photoFile = File(photosDir, "after-${session.id}.jpg"),
                     onCaptured = { captureAfterDone(session.id, stack) { version++ } },
                     onCancel = { stack.removeAt(stack.lastIndex) },
-                    takePhoto = capture,
-                    initiallyBound = startBound,
-                    cameraPermission = cameraPermission,
-                    requestPermission = requestPermission,
+                    camera = CameraDeps(
+                        cameraPermission = cameraPermission,
+                        requestPermission = requestPermission,
+                        takePhoto = capture,
+                        initiallyBound = startBound,
+                    ),
                 )
             }
         }

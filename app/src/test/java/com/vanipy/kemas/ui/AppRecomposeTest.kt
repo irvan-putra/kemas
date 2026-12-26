@@ -81,10 +81,12 @@ class AppRecomposeTest {
                 photoFile = File(tmp.root, "before.jpg"),
                 onCaptured = { builtAt.let { } },
                 onCancel = { builtAt.let { } },
-                cameraPermission = { true },
-                requestPermission = false,
-                takePhoto = { onSaved, _ -> builtAt.let { }; onSaved("/photos/before.jpg") },
-                initiallyBound = true,
+                camera = CameraDeps(
+                    cameraPermission = { true },
+                    requestPermission = false,
+                    takePhoto = { onSaved, _ -> builtAt.let { }; onSaved("/photos/before.jpg") },
+                    initiallyBound = true,
+                ),
             )
         }
 
