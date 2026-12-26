@@ -72,7 +72,6 @@ fun CaptureScreen(
     photoFile: File,
     onCaptured: (String) -> Unit,
     onCancel: () -> Unit,
-    shutter: Shutter = cameraXShutter,
     // Whether the app may use the camera, and whether it should ask. A phone asks Android; a test
     // answers for itself and asks nothing, because there is no dialog to answer.
     cameraPermission: (android.content.Context) -> Boolean = { ctx ->
