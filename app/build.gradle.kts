@@ -66,6 +66,15 @@ android {
             isIncludeAndroidResources = true
             all {
                 it.systemProperty("robolectric.graphicsMode", "NATIVE")
+                // Robolectric fetches the android-all jar it runs against at test time, with its own
+                // downloader, which does not read the mirrors in settings.gradle.kts: on 2026-12-26
+                // the unit job went red with MavenArtifactFetcher AssertionError while every mirror
+                // Gradle uses was fine. Point that downloader at the same mirror so one flaky origin
+                // cannot fail a run whose code is sound.
+                it.systemProperty(
+                    "robolectric.dependency.repo.url",
+                    "https://maven-central.storage-download.googleapis.com/maven2/",
+                )
                 // Robolectric defines the app's classes in its own sandbox classloader, which
                 // reports no source location; without this every class a Robolectric test
                 // exercises is measured as if it never ran. jdk.internal.* is out because the JDK's
