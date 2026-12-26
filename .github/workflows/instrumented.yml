@@ -53,7 +53,9 @@ jobs:
           emulator-options: >-
             -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
             -camera-back emulated -camera-front none
-          script: ./gradlew --no-daemon connectedDebugAndroidTest
+          # The coverage report task is the one that runs the device tests with coverage on and
+          # leaves the .ec behind; connectedDebugAndroidTest runs them without writing one.
+          script: ./gradlew --no-daemon createDebugAndroidTestCoverageReport
       - name: Keep the device coverage
         if: always()
         run: |

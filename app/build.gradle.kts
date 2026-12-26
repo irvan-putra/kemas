@@ -32,6 +32,9 @@ android {
             // Compose compiler generates. Turning coverage on here is what makes that run produce a
             // file the gate can merge with the unit-test one, instead of a number nobody reads.
             enableAndroidTestCoverage = true
+            // enableAndroidTestCoverage alone does not make the device run write anything: it is the
+            // androidTest APK that has to be built for coverage, and that is what this sets.
+            isTestCoverageEnabled = true
         }
     }
 
