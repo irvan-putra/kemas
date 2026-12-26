@@ -20,6 +20,14 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      unit_tests:
+        # A debugging lever, not a way to gate: an empty value runs the whole suite, and anything
+        # else is a Gradle --tests pattern so one class can be reproduced in three minutes instead
+        # of forty. The gate still needs both jobs to run everything.
+        description: "Only these unit tests (a Gradle --tests pattern); empty runs them all"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -46,7 +54,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - run: chmod +x ./gradlew
       - name: Unit tests
-        run: ./gradlew --no-daemon :app:testDebugUnitTest
+        run: >-
+          ./gradlew --no-daemon :app:testDebugUnitTest
+          ${{ inputs.unit_tests != '' && format('--tests {0}', inputs.unit_tests) || '' }}
       # The gate job merges this with the device data, so what travels is the execution data and
       # not a report made from half the run.
       - name: Keep the test reports
