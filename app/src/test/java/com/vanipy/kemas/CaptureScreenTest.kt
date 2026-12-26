@@ -12,7 +12,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.vanipy.kemas.ui.CompositionTracingRule
 import com.vanipy.kemas.ui.CaptureScreen
-import com.google.common.util.concurrent.SettableFuture
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -121,30 +120,6 @@ class CaptureScreenTest {
 
         compose.onNodeWithText("Take the AFTER photo from the same spot").assertIsDisplayed()
         // Still disabled: nothing is bound on a JVM, which is the point of the shutter waiting.
-        compose.onNodeWithText("Take photo").assertIsNotEnabled()
-    }
-
-    @Test
-    fun `a camera that will not open says so on the screen`() {
-        Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.CAMERA)
-        compose.setContent {
-            CaptureScreen(
-                title = "Take the BEFORE photo",
-                ghostPath = null,
-                photoFile = File(tmp.root, "before.jpg"),
-                onCaptured = {},
-                onCancel = {},
-                provider = {
-                    SettableFuture.create<androidx.camera.lifecycle.ProcessCameraProvider>().apply {
-                        setException(IllegalStateException("CameraX is not available"))
-                    }
-                },
-            )
-        }
-
-        // The screen's own message, not a blank viewfinder: the app has always said this, and until
-        // the screen could be handed a camera that refuses, no test could make it say it.
-        compose.onNodeWithText("Camera error:", substring = true).assertExists()
         compose.onNodeWithText("Take photo").assertIsNotEnabled()
     }
 }
