@@ -66,6 +66,14 @@ android {
             isIncludeAndroidResources = true
             all {
                 it.systemProperty("robolectric.graphicsMode", "NATIVE")
+                // One JVM per test class. On CI the whole suite in one JVM ends with every Compose
+                // test failing "Compose did not get idle ... infinite composition loop", while the
+                // same classes pass when they run in small groups on the same runner: App* green,
+                // Camera* green, either alone. Robolectric keeps a sandbox per class, and something
+                // about a long-lived worker stops Compose settling after a few of them. The classes
+                // no longer share a JVM rather than the failure being excused, and nothing any test
+                // asserts changes. It costs JVM startups, which is the slower, honest version.
+                it.forkEvery = 1
                 // Robolectric fetches the android-all jar it runs against at test time, with its own
                 // downloader, which does not read the mirrors in settings.gradle.kts: on 2026-12-26
                 // the unit job went red with MavenArtifactFetcher AssertionError while every mirror
