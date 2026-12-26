@@ -28,6 +28,15 @@ class CaptureInstrumentedTest {
     val compose = createAndroidComposeRule<MainActivity>()
 
     companion object {
+        /**
+         * How long to wait for the device to answer.
+         *
+         * A ceiling on waiting, not a weaker assertion: on the headless emulator the camera can
+         * take tens of seconds to bind under swiftshader, and a thirty-second ceiling turned that
+         * slowness into a failure on one run of a commit that had passed on the run before.
+         */
+        private const val WAIT_FOR_THE_DEVICE = 90_000L
+
         @BeforeClass
         @JvmStatic
         fun grantTheCamera() {
@@ -53,7 +62,7 @@ class CaptureInstrumentedTest {
         compose.onNodeWithText("Take the AFTER photo from the same spot").assertExists()
         // The shutter is disabled until the camera is bound, so wait for it rather than tapping
         // a dead button: the binding is asynchronous and the emulator is slow.
-        compose.waitUntil(timeoutMillis = 30_000) {
+        compose.waitUntil(timeoutMillis = WAIT_FOR_THE_DEVICE) {
             compose.onAllNodesWithText("Take photo").fetchSemanticsNodes().any { node ->
                 !node.config.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled)
             }
@@ -62,7 +71,7 @@ class CaptureInstrumentedTest {
 
         // Wait for either outcome, then say which one happened: a camera that will not open is a
         // different failure from a shutter that never answers, and the message has to say so.
-        compose.waitUntil(timeoutMillis = 30_000) {
+        compose.waitUntil(timeoutMillis = WAIT_FOR_THE_DEVICE) {
             compose.onAllNodesWithText("Result").fetchSemanticsNodes().isNotEmpty() ||
                 compose.onAllNodesWithText("Camera error:", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
@@ -95,7 +104,7 @@ class CaptureInstrumentedTest {
         compose.waitForIdle()
         compose.onNodeWithText("Take the BEFORE photo").assertExists()
 
-        compose.waitUntil(timeoutMillis = 30_000) {
+        compose.waitUntil(timeoutMillis = WAIT_FOR_THE_DEVICE) {
             compose.onAllNodesWithText("Take photo").fetchSemanticsNodes().any { node ->
                 !node.config.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled)
             }
@@ -103,7 +112,7 @@ class CaptureInstrumentedTest {
         compose.onNodeWithText("Take photo").performClick()
 
         // Back on the area, with the check it started waiting for its AFTER photo.
-        compose.waitUntil(timeoutMillis = 30_000) {
+        compose.waitUntil(timeoutMillis = WAIT_FOR_THE_DEVICE) {
             compose.onAllNodesWithText("Take AFTER photo").fetchSemanticsNodes().isNotEmpty() ||
                 compose.onAllNodesWithText("Camera error:", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
