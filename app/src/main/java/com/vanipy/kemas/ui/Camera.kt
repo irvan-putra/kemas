@@ -91,6 +91,43 @@ internal fun pressShutter(
     )
 }
 
+/**
+ * Asks CameraX for its provider and binds the preview and the shutter to it.
+ *
+ * It is a function of its own, with the provider and the binder as parameters, for the same reason
+ * [PhotoSavedCallback] is a class of its own: a JVM cannot open a camera, so the two answers this
+ * produces - bound, or a message saying why not - could not be measured there at all. The defaults
+ * are the real ones, so the screen keeps calling it exactly as before.
+ */
+internal fun bindCamera(
+    context: android.content.Context,
+    lifecycleOwner: androidx.lifecycle.LifecycleOwner,
+    previewView: PreviewView,
+    imageCapture: ImageCapture,
+    state: CaptureState,
+    binder: CameraBinder = CameraBinder(),
+    provider: () -> com.google.common.util.concurrent.ListenableFuture<ProcessCameraProvider> =
+        { ProcessCameraProvider.getInstance(context) },
+) {
+    val future = provider()
+    future.addListener({
+        runCatching {
+            binder.bind(
+                ProcessCameraProviderBinding(future.get()),
+                lifecycleOwner,
+                previewView,
+                imageCapture,
+            )
+        }.onSuccess { state.bound = true }.onFailure {
+            // The class and the cause chain, not just the message: three instrumented runs said
+            // "Not bound to a valid Camera [ImageCapture...]" and nothing else, which is not
+            // enough to tell CameraX rejecting the use-case combination from something upstream
+            // of it.
+            state.error = "${it.javaClass.name}: ${it.message} <- ${it.cause?.javaClass?.name}: ${it.cause?.message}"
+        }
+    }, ContextCompat.getMainExecutor(context))
+}
+
 @Composable
 fun CaptureScreen(
     title: String,
@@ -122,23 +159,7 @@ fun CaptureScreen(
 
     LaunchedEffect(hasPermission) {
         if (!hasPermission) return@LaunchedEffect
-        val future = ProcessCameraProvider.getInstance(context)
-        future.addListener({
-            runCatching {
-                CameraBinder().bind(
-                    ProcessCameraProviderBinding(future.get()),
-                    lifecycleOwner,
-                    previewView,
-                    imageCapture,
-                )
-            }.onSuccess { state.bound = true }.onFailure {
-                // The class and the cause chain, not just the message: three instrumented runs
-                // said "Not bound to a valid Camera [ImageCapture...]" and nothing else, which is
-                // not enough to tell CameraX rejecting the use-case combination from something
-                // upstream of it.
-                state.error = "${it.javaClass.name}: ${it.message} <- ${it.cause?.javaClass?.name}: ${it.cause?.message}"
-            }
-        }, ContextCompat.getMainExecutor(context))
+        bindCamera(context, lifecycleOwner, previewView, imageCapture, state)
     }
 
     val ghost = rememberBitmap(ghostPath)
