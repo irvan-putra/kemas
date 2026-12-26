@@ -171,7 +171,11 @@ jobs:
         # coverage to the compiled classes, and with the test task skipped nothing else builds them
         # in this job: without it the report is written with no classes and the gate reads an empty
         # file.
-        run: ./gradlew --no-daemon :app:assembleDebug :app:jacocoTestReport -x testDebugUnitTest
+        # Two invocations, not one: in a single build Gradle refuses the report task reading the
+        # class directory the compile writes, because nothing declares the order between them.
+        run: |
+          ./gradlew --no-daemon :app:assembleDebug
+          ./gradlew --no-daemon :app:jacocoTestReport -x testDebugUnitTest
       - name: Coverage gate
         run: python3 tools/coverage-gate.py
       # A red gate has to say which classes are short, and the log only carries the totals.
