@@ -86,6 +86,12 @@ fun CaptureScreen(
     providerFuture: (android.content.Context) -> ListenableFuture<ProcessCameraProvider> = { ctx ->
         ProcessCameraProvider.getInstance(ctx)
     },
+    // The shutter, as one call. A phone hands the photo to CameraX; a test hands one back without a
+    // camera being there. This is the only part of taking a photo that needs hardware.
+    takePhoto: ((onSaved: (String) -> Unit, onError: (String?) -> Unit) -> Unit)? = null,
+    // Where the screen starts: a phone starts unbound and the bind sets this, a test starts bound
+    // because the bind is exactly what needs the camera service to exist.
+    initiallyBound: Boolean = false,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -102,7 +108,7 @@ fun CaptureScreen(
     // "Not bound to a valid Camera", and the binding is asynchronous: a fast tap on a slow
     // phone (and the instrumented test on the emulator) reaches the shutter first. That was
     // the instrumented failure, not a camera the device did not have.
-    var bound by remember { mutableStateOf(false) }
+    var bound by remember { mutableStateOf(initiallyBound) }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted -> hasPermission = granted }
@@ -128,6 +134,15 @@ fun CaptureScreen(
                 error = "${it.javaClass.name}: ${it.message} <- ${it.cause?.javaClass?.name}: ${it.cause?.message}"
             }
         }, ContextCompat.getMainExecutor(context))
+    }
+
+    val shutter: (onSaved: (String) -> Unit, onError: (String?) -> Unit) -> Unit = takePhoto ?: { onSaved, onError ->
+        val options = ImageCapture.OutputFileOptions.Builder(photoFile).build()
+        imageCapture.takePicture(
+            options,
+            Executors.newSingleThreadExecutor(),
+            PhotoSavedCallback(photoFile, onSaved, onError),
+        )
     }
 
     val ghost = rememberBitmap(ghostPath)
@@ -172,14 +187,7 @@ fun CaptureScreen(
             }
             Button(
                 enabled = hasPermission && bound,
-                onClick = {
-                    val options = ImageCapture.OutputFileOptions.Builder(photoFile).build()
-                    imageCapture.takePicture(
-                        options,
-                        Executors.newSingleThreadExecutor(),
-                        PhotoSavedCallback(photoFile, onCaptured) { error = it },
-                    )
-                },
+                onClick = { shutter(onCaptured) { error = it } },
                 modifier = Modifier.align(Alignment.Center),
             ) {
                 Text("Take photo")

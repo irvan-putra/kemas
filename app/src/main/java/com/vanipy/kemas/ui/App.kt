@@ -97,7 +97,21 @@ fun AppSafeArea(
 }
 
 @Composable
-fun App(store: Store, photosDir: File) {
+fun App(
+    store: Store,
+    photosDir: File,
+    // The shutter, passed through to the capture screens. A phone leaves it null and CameraX takes
+    // the photo; a test hands one back, so the screens after a capture can be walked without a camera.
+    capture: ((onSaved: (String) -> Unit, onError: (String?) -> Unit) -> Unit)? = null,
+    startBound: Boolean = false,
+    // Whether the camera may be used, and whether the screen should ask. A phone asks Android; a
+    // test answers for itself, because there is no dialog to answer.
+    cameraPermission: (android.content.Context) -> Boolean = { ctx ->
+        androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.CAMERA) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+    },
+    requestPermission: Boolean = true,
+) {
     val stack = remember { mutableStateListOf<Screen>(Screen.Home) }
     // Bumped whenever the store changes so lists re-read.
     var version by remember { mutableIntStateOf(0) }
@@ -134,6 +148,10 @@ fun App(store: Store, photosDir: File) {
             photoFile = File(photosDir, "before-${System.currentTimeMillis()}.jpg"),
             onCaptured = { path -> captureBeforeDone(store, screen.areaId, path, stack) { version++ } },
             onCancel = { stack.removeAt(stack.lastIndex) },
+            takePhoto = capture,
+            initiallyBound = startBound,
+            cameraPermission = cameraPermission,
+            requestPermission = requestPermission,
         )
         is Screen.CaptureAfter -> {
             val session = store.session(screen.sessionId)
@@ -146,6 +164,10 @@ fun App(store: Store, photosDir: File) {
                     photoFile = File(photosDir, "after-${session.id}.jpg"),
                     onCaptured = { captureAfterDone(session.id, stack) { version++ } },
                     onCancel = { stack.removeAt(stack.lastIndex) },
+                    takePhoto = capture,
+                    initiallyBound = startBound,
+                    cameraPermission = cameraPermission,
+                    requestPermission = requestPermission,
                 )
             }
         }
