@@ -161,7 +161,7 @@ fun App(
         is Screen.CaptureAfter -> {
             val session = store.session(screen.sessionId)
             if (session == null) {
-                androidx.compose.runtime.LaunchedEffect(Unit) { leaveCapture(stack) }
+                CaptureWithoutSession(stack)
             } else {
                 CaptureScreen(
                     title = "Take the AFTER photo from the same spot",
@@ -187,6 +187,18 @@ fun App(
             },
         )
     }
+}
+
+/**
+ * The arm for a capture screen whose session is gone: leave the screen, once.
+ *
+ * It is a named composable rather than an effect written inline, so a JVM test can compose the arm
+ * itself and enter the code the compiler writes around an effect. The decision it makes is still
+ * [leaveCapture], which a test can also call directly.
+ */
+@Composable
+internal fun CaptureWithoutSession(stack: MutableList<Screen>) {
+    androidx.compose.runtime.LaunchedEffect(Unit) { leaveCapture(stack) }
 }
 
 @Composable
