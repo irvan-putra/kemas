@@ -135,6 +135,10 @@ fun CaptureScreen(
     photoFile: File,
     onCaptured: (String) -> Unit,
     onCancel: () -> Unit,
+    // The provider the binding asks for, with the real one as the default: a test can hand the
+    // screen a camera that refuses, which is the only way the error it shows could be measured
+    // without a phone.
+    provider: (() -> com.google.common.util.concurrent.ListenableFuture<ProcessCameraProvider>)? = null,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -159,7 +163,14 @@ fun CaptureScreen(
 
     LaunchedEffect(hasPermission) {
         if (!hasPermission) return@LaunchedEffect
-        bindCamera(context, lifecycleOwner, previewView, imageCapture, state)
+        bindCamera(
+            context,
+            lifecycleOwner,
+            previewView,
+            imageCapture,
+            state,
+            provider = provider ?: { ProcessCameraProvider.getInstance(context) },
+        )
     }
 
     val ghost = rememberBitmap(ghostPath)
