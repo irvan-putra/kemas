@@ -7,6 +7,16 @@ plugins {
     id("app.cash.paparazzi")
 }
 
+// The native ABIs the APK carries. arm64-v8a is what the phones run, and it stays the default.
+// A campaign on the emulator has to install the app on x86_64, so it asks for its own list:
+// -Pkemas.abis=arm64-v8a,x86_64 (see .github/workflows/bombadil-android.yml).
+val apkAbis: List<String> =
+    providers.gradleProperty("kemas.abis").orNull
+        ?.split(',')
+        ?.map { it.trim() }
+        ?.filter { it.isNotEmpty() }
+        ?: listOf("arm64-v8a")
+
 android {
     namespace = "com.vanipy.kemas"
     compileSdk = 35
@@ -21,7 +31,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
-            abiFilters += listOf("arm64-v8a")
+            abiFilters += apkAbis
         }
     }
 

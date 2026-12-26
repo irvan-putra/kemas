@@ -93,11 +93,15 @@ jobs:
       - name: The pinned bombadil binary
         run: python3 tools/bootstrap.py
 
+      # The APK that ships is arm64-v8a only, and the emulator is x86_64, so the campaign builds
+      # its own APK with both. The property is the app's (app/build.gradle.kts) and the default is
+      # unchanged, so nothing else about the app's build moves.
       - name: Build the debug APK (JDK 17)
         run: |
           chmod +x ./gradlew
-          JAVA_HOME="$JAVA_HOME_17_X64" ./gradlew --no-daemon assembleDebug
+          JAVA_HOME="$JAVA_HOME_17_X64" ./gradlew --no-daemon assembleDebug -Pkemas.abis=arm64-v8a,x86_64
           ls -l app/build/outputs/apk/debug/
+          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E "lib/" || true
 
       - name: Build the Android driver (JDK 21)
         run: |
