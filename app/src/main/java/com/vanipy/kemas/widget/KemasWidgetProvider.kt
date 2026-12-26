@@ -148,13 +148,13 @@ class KemasWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        private fun loadAsset(c: Context, name: String): Bitmap? = runCatching {
+        internal fun loadAsset(c: Context, name: String): Bitmap? = runCatching {
             c.assets.open(name).use { input ->
                 BitmapFactory.decodeStream(input)?.let { Bitmap.createScaledBitmap(it, THUMB_W, THUMB_H, true) }
             }
         }.getOrNull()
 
-        private fun loadScaled(path: String): Bitmap? = runCatching {
+        internal fun loadScaled(path: String): Bitmap? = runCatching {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(path, bounds)
             if (bounds.outWidth <= 0) return null
