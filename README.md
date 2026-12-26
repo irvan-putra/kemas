@@ -86,6 +86,10 @@ what the trial is for.
   area uses a bundled generic illustration as its BEFORE and never counts toward
   the streak; attaching an AFTER to it asks for explicit confirmation first.
 - **Cleaning-session pill (idea).** A BEFORE photo starts a real session: you put the phone down, clean, then come back for the AFTER shot. While an area has a BEFORE waiting for its AFTER, show an Android 16 Live Update (promoted ongoing notification): the area name and elapsed time as the status-bar chip, with one action that jumps straight to the AFTER camera. It clears when the AFTER is taken or the session is cancelled, and it never re-pings about an unfinished area later. Below Android 16 it degrades to the normal ongoing notification. Background: [Continue Reading pill](https://vanipy.com/kaji/continue-reading-pill/). Nothing built. Tracked as issue #1.
+- **Coverage from the same browser run (idea).** The bombadil check proves the site does not throw;
+  it does not say which lines the run touched. `tools/coverage.mjs` drives the page through its own
+  file inputs and Compare button and prints the ranges V8 executed, so the next step is a gate that
+  reads the figure beside the bombadil step. Tracked as issue #5.
 
 - [#2 Coverage gate at 100%, no exclusions: JVM unit tests and the ratchet in the check list](https://github.com/irvan-putra/kemas/issues/2)
 - [#5 Drive the site in a real browser before it deploys](https://github.com/irvan-putra/kemas/issues/5)
