@@ -4,7 +4,7 @@ on:
   # This deploy waits for the coverage gate rather than running beside it: a green site
   # built on a red gate is the same lie as a check that never runs.
   workflow_run:
-    workflows: ["coverage"]
+    workflows: ["kemas instrumented test (the bundled model)"]
     types: [completed]
     branches: [main]
   workflow_dispatch:

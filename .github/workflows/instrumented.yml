@@ -54,6 +54,22 @@ jobs:
             -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
             -camera-back emulated -camera-front none
           script: ./gradlew --no-daemon connectedDebugAndroidTest
+      - name: Keep the device coverage
+        if: always()
+        run: |
+          mkdir -p app/build/jacoco-parts
+          found=0
+          for f in app/build/outputs/code_coverage/debugAndroidTest/connected/*.ec; do
+            [ -f "$f" ] && cp "$f" app/build/jacoco-parts/4-instrumented.exec && found=1
+          done
+          [ "$found" = 1 ] || echo "::warning::the device run wrote no coverage file"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kemas-instrumented-coverage
+          path: app/build/jacoco-parts/4-instrumented.exec
+          if-no-files-found: warn
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -61,3 +77,29 @@ jobs:
           path: app/build/reports/androidTests/connected/
           if-no-files-found: warn
           retention-days: 7
+
+  # The gate, in the same workflow as the device run because it needs what only the device can
+  # measure: the effect lambdas that wait on a camera, the counter's own model, and the change-check
+  # code the Compose compiler generates. It merges that with the unit-test data and holds both
+  # figures at 100. One workflow, so the deploy waits on this and there is no second gate to drift.
+  gate:
+    needs: instrumented
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: kemas-instrumented-coverage
+          path: app/build/jacoco-parts
+      - run: chmod +x ./gradlew
+      - name: Unit tests and the JaCoCo report
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:jacocoTestReport
+      - name: Coverage gate
+        run: python3 tools/coverage-ratchet.py

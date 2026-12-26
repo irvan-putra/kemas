@@ -25,6 +25,16 @@ android {
         }
     }
 
+    buildTypes {
+        debug {
+            // The instrumented run is what measures the code a JVM test cannot enter: the effect
+            // lambdas that wait on a camera, the counter's own model, and the change-check code the
+            // Compose compiler generates. Turning coverage on here is what makes that run produce a
+            // file the gate can merge with the unit-test one, instead of a number nobody reads.
+            enableAndroidTestCoverage = true
+        }
+    }
+
     buildFeatures {
         compose = true
     }
