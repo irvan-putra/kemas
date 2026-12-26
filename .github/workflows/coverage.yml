@@ -49,13 +49,27 @@ jobs:
         run: ./gradlew --no-daemon :app:testDebugUnitTest
       # The gate job merges this with the device data, so what travels is the execution data and
       # not a report made from half the run.
+      - name: Keep the test reports
+        # A failed unit test says only that it timed out. The message that says why is in the
+        # report, so it travels with the run instead of staying on a runner that is already gone.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kemas-unit-test-reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest
+            app/build/test-results/testDebugUnitTest
+          if-no-files-found: warn
+          retention-days: 7
       - name: Keep the unit coverage
+        if: always()
         run: |
           mkdir -p unit-coverage
           find app/build -name '*.exec' -not -path '*/jacoco-parts/*' -exec cp {} unit-coverage/ \;
           ls -l unit-coverage/
           [ -n "$(ls -A unit-coverage)" ] || { echo "::error::the unit run wrote no coverage data"; exit 1; }
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: kemas-unit-coverage
           path: unit-coverage/
