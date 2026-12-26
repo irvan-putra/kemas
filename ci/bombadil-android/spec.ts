@@ -6,7 +6,7 @@
 // the app's own logcat errors. The properties below read that state. They are the app's
 // promises rather than a tour of its screens: a crash is a bug wherever it happens, the app
 // belongs in front, and Delete is the one destructive control here, so it always asks first.
-import { always, type JSON } from "@antithesishq/bombadil";
+import { always, eventually, now, type JSON } from "@antithesishq/bombadil";
 import { actions, extract, string, weighted } from "@antithesishq/bombadil/external";
 
 /** A node as the adb driver reports it. */
@@ -175,11 +175,18 @@ const dialogIsUp = () =>
 // Properties
 
 /**
- * The app stays in front, or the system's permission dialog it asked for, or a "not responding"
- * dialog about another process that the actions have not cleared yet.
+ * The app comes back to the front, and quickly. It is not in front in every state: the driver
+ * starts it and the first state is still the launcher, and a run that leaves it for Home is
+ * brought back by LaunchApp. What the app promises is that it does not stay away, so this is a
+ * bounded wait rather than an always, the shape the driver's own example uses for the same
+ * reason.
  */
-export const appInForeground = always(
-  () => inApp() || inPermissionDialog() || systemDialogUp(),
+const notInFront = () => !inApp() && !inPermissionDialog() && !systemDialogUp();
+
+export const appInForeground = always(() =>
+  now(notInFront).implies(
+    eventually(() => inApp() || inPermissionDialog()).within(5, "seconds"),
+  ),
 );
 
 /** No "keeps stopping" or "isn't responding" dialog ever shows. */
