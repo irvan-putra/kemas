@@ -101,8 +101,21 @@ class Store(private val file: File) {
     }
 
     @Synchronized
-    fun createSession(areaId: String, beforePath: String, sample: Boolean = false): Session {
-        val session = Session(areaId = areaId, beforePath = beforePath, sample = sample)
+    fun createSession(
+        areaId: String,
+        beforePath: String,
+        sample: Boolean = false,
+        // When a check was made. A default of the clock, and a parameter so a test can say when:
+        // two checks made in the same millisecond have no order between them, and the widget's
+        // "newest check" is decided by that order.
+        createdAt: Long = System.currentTimeMillis(),
+    ): Session {
+        val session = Session(
+            areaId = areaId,
+            beforePath = beforePath,
+            sample = sample,
+            createdAt = createdAt,
+        )
         db = db.copy(sessions = db.sessions + session)
         save()
         return session

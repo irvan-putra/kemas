@@ -68,11 +68,12 @@ class WidgetContentTest {
         val older = store.addArea("Kitchen")
         val newer = store.addArea("Desk")
         // Written down rather than taken from the clock: two checks made in the same millisecond
-        // have no order between them.
+        // have no order between them, and on CI all three landed in one millisecond, which is how
+        // this test failed there while passing here.
         val oldest = store.addArea("Bathroom")
-        val first = store.createSession(oldest.id, "/photos/zero.jpg")
-        val second = store.createSession(older.id, "/photos/one.jpg")
-        val third = store.createSession(newer.id, "/photos/two.jpg")
+        val first = store.createSession(oldest.id, "/photos/zero.jpg", createdAt = 1_000L)
+        val second = store.createSession(older.id, "/photos/one.jpg", createdAt = 2_000L)
+        val third = store.createSession(newer.id, "/photos/two.jpg", createdAt = 3_000L)
         store.completeSession(first.id, "/photos/zero-after.jpg", null, 5f, null)
         store.completeSession(second.id, "/photos/one-after.jpg", null, 10f, null)
         store.completeSession(third.id, "/photos/two-after.jpg", null, 20f, null)
