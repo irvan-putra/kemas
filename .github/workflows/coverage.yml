@@ -110,11 +110,10 @@ jobs:
           # The coverage report task is the one that runs the device tests with coverage on and
           # leaves the execution data behind; connectedDebugAndroidTest runs them without writing
           # any.
-          script: |
-            set -e
-            adb shell getprop sys.boot_completed | tr -d '\r' | grep -q 1 \
-              || { echo "::error::the emulator did not boot, so the cached AVD is not usable"; exit 1; }
-            ./gradlew --no-daemon createDebugAndroidTestCoverageReport
+          # In a file, not inline: the action runs each line of `script` as its own command, so a
+          # check that spans two lines cannot be written there (it ran the first line alone and
+          # died on the continuation).
+          script: sh ci/android-device-tests.sh
       - name: Keep the device coverage
         if: always()
         run: |
