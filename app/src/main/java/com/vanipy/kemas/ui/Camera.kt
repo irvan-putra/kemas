@@ -64,6 +64,33 @@ class PhotoSavedCallback(
     }
 }
 
+/**
+ * What the camera screen remembers between recompositions, and what the shutter does with it.
+ *
+ * It is a class of its own for the same reason PhotoSavedCallback is: the shutter's answer - a photo
+ * that was saved, or a capture that failed - can only come from a camera on a phone, so a test hands
+ * the screen the same two answers directly instead of waiting for a camera a JVM does not have.
+ */
+internal class CaptureState {
+    var bound by mutableStateOf(false)
+    var error by mutableStateOf<String?>(null)
+}
+
+/** Presses the shutter: the capture, and both answers it can give. */
+internal fun pressShutter(
+    imageCapture: ImageCapture,
+    photoFile: File,
+    state: CaptureState,
+    onCaptured: (String) -> Unit,
+) {
+    val options = ImageCapture.OutputFileOptions.Builder(photoFile).build()
+    imageCapture.takePicture(
+        options,
+        Executors.newSingleThreadExecutor(),
+        PhotoSavedCallback(photoFile, onCaptured) { state.error = it },
+    )
+}
+
 @Composable
 fun CaptureScreen(
     title: String,
@@ -82,12 +109,11 @@ fun CaptureScreen(
                 PackageManager.PERMISSION_GRANTED
         )
     }
-    var error by remember { mutableStateOf<String?>(null) }
     // The shutter waits for the binding. takePicture on an unbound ImageCapture throws
     // "Not bound to a valid Camera", and the binding is asynchronous: a fast tap on a slow
     // phone (and the instrumented test on the emulator) reaches the shutter first. That was
     // the instrumented failure, not a camera the device did not have.
-    var bound by remember { mutableStateOf(false) }
+    val state = remember { CaptureState() }
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted -> hasPermission = granted }
@@ -105,12 +131,12 @@ fun CaptureScreen(
                     previewView,
                     imageCapture,
                 )
-            }.onSuccess { bound = true }.onFailure {
+            }.onSuccess { state.bound = true }.onFailure {
                 // The class and the cause chain, not just the message: three instrumented runs
                 // said "Not bound to a valid Camera [ImageCapture...]" and nothing else, which is
                 // not enough to tell CameraX rejecting the use-case combination from something
                 // upstream of it.
-                error = "${it.javaClass.name}: ${it.message} <- ${it.cause?.javaClass?.name}: ${it.cause?.message}"
+                state.error = "${it.javaClass.name}: ${it.message} <- ${it.cause?.javaClass?.name}: ${it.cause?.message}"
             }
         }, ContextCompat.getMainExecutor(context))
     }
@@ -148,7 +174,7 @@ fun CaptureScreen(
                 }
             }
         }
-        error?.let {
+        state.error?.let {
             Text("Camera error: $it", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp))
         }
         Box(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
@@ -156,15 +182,8 @@ fun CaptureScreen(
                 Text("Cancel")
             }
             Button(
-                enabled = hasPermission && bound,
-                onClick = {
-                    val options = ImageCapture.OutputFileOptions.Builder(photoFile).build()
-                    imageCapture.takePicture(
-                        options,
-                        Executors.newSingleThreadExecutor(),
-                        PhotoSavedCallback(photoFile, onCaptured) { error = it },
-                    )
-                },
+                enabled = hasPermission && state.bound,
+                onClick = { pressShutter(imageCapture, photoFile, state, onCaptured) },
                 modifier = Modifier.align(Alignment.Center),
             ) {
                 Text("Take photo")
