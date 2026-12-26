@@ -94,7 +94,12 @@ done
 
 [ "$smoke_status" -eq 0 ] || die "the single run failed; read $OUT/smoke.log"
 [ "$fuzz_status" -eq 0 ] || die "the campaign failed; read $OUT/fuzz.log"
-[ -f "$OUT/fuzz.bin" ] || die "the campaign wrote no trace at $OUT/fuzz.bin"
-size=$(wc -c < "$OUT/fuzz.bin")
-[ "$size" -gt 1024 ] || die "the campaign's trace is $size bytes, too small to have explored anything"
-echo "bombadil-android: no property was violated"
+
+# The campaign writes one trace per run, beside the base name it was given: fuzz-0.bin,
+# fuzz-1.bin, and so on. A run that explored nothing leaves none of them, and a green from that
+# says nothing about the app.
+runs=$(find "$OUT" -maxdepth 1 -name 'fuzz-*.bin' | wc -l)
+[ "$runs" -gt 0 ] || die "the campaign wrote no trace at $OUT/fuzz-*.bin: it explored nothing"
+smallest=$(find "$OUT" -maxdepth 1 -name 'fuzz-*.bin' -printf '%s\n' | sort -n | head -n 1)
+[ "$smallest" -gt 1024 ] || die "the smallest trace is $smallest bytes, too small to have explored anything"
+echo "bombadil-android: no property was violated, over $runs runs (smallest trace $smallest bytes)"
