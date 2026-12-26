@@ -65,6 +65,27 @@ class PhotoSavedCallback(
     }
 }
 
+/**
+ * Bind the camera to the preview, as one call, and say what went wrong in enough detail to tell the
+ * cases apart.
+ *
+ * Both live outside the composable because the effect that calls them cannot run in a JVM test - it
+ * waits on a camera service - while the decision it makes and the sentence it writes can be tested
+ * directly, with a binding that answers.
+ */
+internal fun bindCamera(
+    provider: ProcessCameraProvider,
+    owner: androidx.lifecycle.LifecycleOwner,
+    preview: androidx.camera.view.PreviewView,
+    capture: androidx.camera.core.ImageCapture,
+    bindingOf: (ProcessCameraProvider) -> CameraBinding = { ProcessCameraProviderBinding(it) },
+): Result<Unit> = runCatching { CameraBinder().bind(bindingOf(provider), owner, preview, capture) }
+
+/** The class and the cause chain, not just the message: "Not bound to a valid Camera" alone is not
+ * enough to tell CameraX rejecting the use-case combination from something upstream of it. */
+internal fun cameraErrorText(t: Throwable): String =
+    "${t.javaClass.name}: ${t.message} <- ${t.cause?.javaClass?.name}: ${t.cause?.message}"
+
 @Composable
 fun CaptureScreen(
     title: String,
@@ -119,20 +140,9 @@ fun CaptureScreen(
         if (!hasPermission) return@LaunchedEffect
         val future = providerFuture(context)
         future.addListener({
-            runCatching {
-                CameraBinder().bind(
-                    ProcessCameraProviderBinding(future.get()),
-                    lifecycleOwner,
-                    previewView,
-                    imageCapture,
-                )
-            }.onSuccess { bound = true }.onFailure {
-                // The class and the cause chain, not just the message: three instrumented runs
-                // said "Not bound to a valid Camera [ImageCapture...]" and nothing else, which is
-                // not enough to tell CameraX rejecting the use-case combination from something
-                // upstream of it.
-                error = "${it.javaClass.name}: ${it.message} <- ${it.cause?.javaClass?.name}: ${it.cause?.message}"
-            }
+            bindCamera(future.get(), lifecycleOwner, previewView, imageCapture)
+                .onSuccess { bound = true }
+                .onFailure { error = cameraErrorText(it) }
         }, ContextCompat.getMainExecutor(context))
     }
 
