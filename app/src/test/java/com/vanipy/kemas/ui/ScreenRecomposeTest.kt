@@ -66,6 +66,32 @@ class ScreenRecomposeTest {
     }
 
     @Test
+    fun `the area screen works with the change callback left to its default`() {
+        // The default is what a caller that does not care about redraws gets, and it is a lambda like
+        // any other: it only counts once something calls it, which is what deleting a check does.
+        val store = store()
+        val area = store.addArea("Kitchen")
+        store.createSession(area.id, "/photos/before.jpg")
+        compose.pausedSetContent {
+            AreaScreen(
+                store = store,
+                areaId = area.id,
+                version = 0,
+                onTakeBefore = {},
+                onTakeAfter = { },
+                onOpenSession = {},
+            )
+        }
+
+        compose.press("Delete this check")
+        compose.settle()
+        compose.press("Delete it")
+        compose.settle()
+
+        org.junit.Assert.assertEquals("the check is gone", 0, store.sessionsFor(area.id).size)
+    }
+
+    @Test
     fun `the area screen reads its checks again when the version changes`() {
         val store = store()
         val area = store.addArea("Kitchen")
