@@ -51,6 +51,14 @@ device=$(adb devices | awk '/^emulator-[0-9]+[[:space:]]+device$/ {print $1}' | 
 export ANDROID_SERIAL="$device"
 echo "bombadil-android: driving $device with $("$BOMBADIL" --version)"
 
+# The emulator's launcher can be "not responding" before the app under test ever starts — headless,
+# on software rendering — and its dialog would own the screen for the whole campaign. Let the
+# device settle, and clear whatever is already up.
+adb shell settings put global anr_show_background 0 >/dev/null 2>&1 || true
+adb shell am wait-for-broadcast-idle >/dev/null 2>&1 || true
+sleep 15
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+
 rm -rf "$OUT"
 mkdir -p "$OUT"
 

@@ -72,6 +72,8 @@ const PERMISSION_DIALOGS = [
   "com.google.android.permissioncontroller",
 ];
 const CRASH_OR_ANR = /keeps stopping|has stopped|isn.t responding/;
+/** This app, by the name on its launcher icon. */
+const APP_NAME = /kemas/i;
 /** The field only Home has. Back from Home closes the app, so it is never taken from there. */
 const HOME_FIELD = "Area name";
 /** A row's own Delete. The dialog's answers are "Delete it" and "Cancel". */
@@ -132,27 +134,53 @@ const tappedLabel = extract((s: State) => {
   const tap = (s.lastAction as { Tap?: { label?: string } } | null)?.Tap;
   return tap?.label ?? null;
 });
-/** Window titles and labels anywhere on screen that read like a crash or ANR dialog. */
+/** Window titles and labels that read like a crash or ANR dialog **about this app**. */
 const crashOrAnr = extract((s: State) =>
   s.windows.flatMap((w) =>
-    [w.title, ...flatten(w.nodes).map((n) => n.label)].filter((l) =>
-      CRASH_OR_ANR.test(l),
+    [w.title, ...flatten(w.nodes).map((n) => n.label)].filter(
+      (l) => CRASH_OR_ANR.test(l) && APP_NAME.test(l),
     ),
   ),
+);
+
+/**
+ * A "not responding" dialog about some other process. On a headless emulator the launcher does
+ * this before the app under test ever starts, and its dialog owns the screen until it is
+ * answered; it is an obstacle to clear, not a property of this app.
+ */
+const foreignDialogWindows = (s: State) =>
+  s.windows.filter(
+    (w) =>
+      w.type === "application" &&
+      !isApp(w.package) &&
+      !isPermissionDialog(w.package) &&
+      !w.occluded &&
+      flatten(w.nodes).some(
+        (n) => CRASH_OR_ANR.test(n.label ?? "") && !APP_NAME.test(n.label ?? ""),
+      ),
+  );
+const systemDialog = extract((s: State) =>
+  flatten(foreignDialogWindows(s).flatMap((w) => w.nodes)),
 );
 
 const inApp = () => isApp(pkg.current);
 const inPermissionDialog = () => isPermissionDialog(pkg.current);
 const onHome = () =>
   inApp() && nodes.current.some((n) => (n.label ?? "").includes(HOME_FIELD));
+const systemDialogUp = () => systemDialog.current.length > 0;
 const dialogIsUp = () =>
   nodes.current.some((n) => n.label === DIALOG_CONFIRM) &&
   nodes.current.some((n) => n.label === DIALOG_CANCEL);
 
 // Properties
 
-/** The app stays in front, or the system's permission dialog it asked for. */
-export const appInForeground = always(() => inApp() || inPermissionDialog());
+/**
+ * The app stays in front, or the system's permission dialog it asked for, or a "not responding"
+ * dialog about another process that the actions have not cleared yet.
+ */
+export const appInForeground = always(
+  () => inApp() || inPermissionDialog() || systemDialogUp(),
+);
 
 /** No "keeps stopping" or "isn't responding" dialog ever shows. */
 export const noCrashOrAnrDialog = always(() => crashOrAnr.current.length === 0);
@@ -244,6 +272,18 @@ const typeText = actions(() => {
   return focused ? [...typed, "ImeAction"] : typed;
 });
 
+/**
+ * Answers a "not responding" dialog about another process: Close app where there is one, Wait
+ * otherwise, so the screen comes back to this app instead of staying on the dialog.
+ */
+const clearSystemDialog = actions(() => {
+  if (!systemDialogUp()) return [];
+  const clickable = systemDialog.current.filter((n) => n.clickable && n.enabled);
+  const close = clickable.filter((n) => /^close app$/i.test((n.label ?? "").trim()));
+  const targets = close.length > 0 ? close : clickable;
+  return targets.map((n) => ({ Tap: { node: n.id, label: short(n.label) } }));
+});
+
 /** Back, except from Home, where it would close the app. */
 const back = actions(() => (inApp() && !onHome() ? ["Back"] : []));
 
@@ -253,6 +293,7 @@ const recoverApp = actions(() =>
 );
 
 export const kemas = weighted([
+  [20, clearSystemDialog],
   [10, tap],
   [10, acceptPermission],
   [10, recoverApp],
