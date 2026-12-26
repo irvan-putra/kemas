@@ -79,4 +79,44 @@ class CaptureWalkTest {
         compose.onNodeWithText("Finished cleaning? Take the AFTER photo from the same spot.").assertIsDisplayed()
         assertEquals("the check is in the store", 1, store.sessionsFor(store.areas().single().id).size)
     }
+
+    @Test
+    fun `an after photo handed back by the shutter finishes the check and opens the verdict`() {
+        val store = store()
+        var handed = 0
+        shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.CAMERA)
+        compose.pausedSetContent {
+            App(
+                store = store,
+                photosDir = photos(),
+                capture = { onSaved, _ ->
+                    handed++
+                    onSaved("/photos/" + if (handed == 1) "before.jpg" else "after.jpg")
+                },
+                startBound = true,
+                requestPermission = false,
+            )
+        }
+
+        compose.onNodeWithText("Area name (e.g. desk)").performTextInput("desk")
+        compose.press("Add")
+        compose.settle()
+        compose.press("desk")
+        compose.settle()
+        compose.press("Start a check - take BEFORE photo")
+        compose.settle()
+        compose.press("Take photo")
+        compose.settle()
+
+        compose.press("Take AFTER photo")
+        compose.settle()
+        compose.press("Take photo")
+        compose.settle()
+
+        assertEquals("both photos came from the shutter", 2, handed)
+        compose.onNodeWithText("Result").assertIsDisplayed()
+        compose.press("Done")
+        compose.settle()
+        compose.onNodeWithText("History").assertIsDisplayed()
+    }
 }
