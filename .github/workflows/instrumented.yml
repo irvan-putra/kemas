@@ -111,3 +111,15 @@ jobs:
         run: ./gradlew --no-daemon :app:testDebugUnitTest :app:jacocoTestReport
       - name: Coverage gate
         run: python3 tools/coverage-ratchet.py
+      # A red gate has to say which classes are short, and the log only carries the totals. The
+      # report the gate read goes up with the run, so the next red names the lines instead of
+      # sending someone to a local rebuild.
+      - name: Keep the coverage report the gate read
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kemas-coverage-report
+          path: |
+            app/build/reports/jacoco/
+          if-no-files-found: warn
+          retention-days: 7
