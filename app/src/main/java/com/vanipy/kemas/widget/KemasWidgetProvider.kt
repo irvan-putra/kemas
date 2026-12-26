@@ -111,16 +111,16 @@ class KemasWidgetProvider : AppWidgetProvider() {
         private fun bindReal(c: Context, v: RemoteViews) {
             val store = Store(File(c.filesDir, "data.json"))
             val areas = store.areas()
-            var bestArea: Area? = null
-            var bestSession: Session? = null
+            // The newest check on the widget, with the area it belongs to: one value, so "there is
+            // an area" and "there is a check" cannot disagree and need one test between them
+            // rather than two checks of the same thing.
+            var best: Pair<Area, Session>? = null
             for (area in areas) {
                 val latest = store.sessionsFor(area.id).firstOrNull() ?: continue
-                if (bestSession == null || latest.createdAt > bestSession!!.createdAt) {
-                    bestArea = area
-                    bestSession = latest
-                }
+                if (best == null || latest.createdAt > best!!.second.createdAt) best = area to latest
             }
-            if (bestArea == null || bestSession == null) {
+            val newest = best
+            if (newest == null) {
                 v.setTextViewText(R.id.widget_zone, "No checks yet")
                 v.setTextViewText(R.id.widget_progress_text, "Open kemas to start a before/after check")
                 v.setProgressBar(R.id.widget_progress, 1, 0, false)
@@ -129,6 +129,7 @@ class KemasWidgetProvider : AppWidgetProvider() {
                 v.setTextViewText(R.id.widget_hint, "")
                 return
             }
+            val (bestArea, bestSession) = newest
             val sessions = store.sessionsFor(bestArea.id)
             val done = sessions.count { it.afterPath != null }
             v.setTextViewText(R.id.widget_zone, bestArea.name)
@@ -149,9 +150,7 @@ class KemasWidgetProvider : AppWidgetProvider() {
         }
 
         internal fun loadAsset(c: Context, name: String): Bitmap? = runCatching {
-            c.assets.open(name).use { input ->
-                BitmapFactory.decodeStream(input)?.let { Bitmap.createScaledBitmap(it, THUMB_W, THUMB_H, true) }
-            }
+            c.assets.open(name).use { input -> thumb(BitmapFactory.decodeStream(input)) }
         }.getOrNull()
 
         internal fun loadScaled(path: String): Bitmap? = runCatching {
@@ -161,7 +160,16 @@ class KemasWidgetProvider : AppWidgetProvider() {
             var sample = 1
             while (bounds.outWidth / (sample * 2) >= THUMB_W) sample *= 2
             val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-            BitmapFactory.decodeFile(path, opts)?.let { Bitmap.createScaledBitmap(it, THUMB_W, THUMB_H, true) }
+            thumb(BitmapFactory.decodeFile(path, opts))
         }.getOrNull()
+
+        /**
+         * A decoded photo at the widget's size, or nothing when the phone could not decode it.
+         *
+         * The decode can hand back nothing - a file that is not a photo, or one that ends halfway
+         * through - and that case is answered here rather than at each of the two loaders.
+         */
+        internal fun thumb(bitmap: Bitmap?): Bitmap? =
+            bitmap?.let { Bitmap.createScaledBitmap(it, THUMB_W, THUMB_H, true) }
     }
 }

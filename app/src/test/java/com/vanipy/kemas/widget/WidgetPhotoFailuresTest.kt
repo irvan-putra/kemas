@@ -73,6 +73,26 @@ class WidgetPhotoFailuresTest {
     }
 
     @Test
+    fun `nothing decoded leaves nothing to show, and a decoded photo is scaled`() {
+        assertNull("a decode that produced nothing", KemasWidgetProvider.thumb(null))
+
+        val bitmap = Bitmap.createBitmap(320, 240, Bitmap.Config.ARGB_8888)
+        val scaled = KemasWidgetProvider.thumb(bitmap)
+
+        assertEquals("scaled to the widget's thumbnail", 160, scaled!!.width)
+        assertEquals(120, scaled.height)
+    }
+
+    @Test
+    fun `a path the phone cannot open at all leaves no thumbnail`() {
+        // A directory is a path that exists and cannot be read as a photo: opening it throws rather
+        // than decoding to nothing, which is the other way a loader can fail.
+        val folder = tmp.newFolder("not-a-photo")
+
+        assertNull(KemasWidgetProvider.loadScaled(folder.absolutePath))
+    }
+
+    @Test
     fun `a photo that ends halfway through leaves no thumbnail`() {
         val full = File(tmp.root, "full.jpg")
         val bitmap = Bitmap.createBitmap(320, 240, Bitmap.Config.ARGB_8888)
