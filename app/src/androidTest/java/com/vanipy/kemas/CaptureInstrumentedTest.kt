@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.BeforeClass
@@ -77,6 +78,43 @@ class CaptureInstrumentedTest {
             errors.isEmpty(),
         )
         compose.onNodeWithText("Result").assertExists()
+    }
+
+    @Test
+    fun theShutterAlsoStartsACheckFromTheBeforePhoto() {
+        // The other half of the camera's callback: the BEFORE photo, which starts a check instead of
+        // opening the result. The sample check above only ever takes an AFTER photo, so the app's
+        // own callback for a BEFORE capture had never run on a device.
+        compose.waitForIdle()
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("Desk")
+        compose.onNodeWithText("Add").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Desk").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Start a check - take BEFORE photo").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Take the BEFORE photo").assertExists()
+
+        compose.waitUntil(timeoutMillis = 30_000) {
+            compose.onAllNodesWithText("Take photo").fetchSemanticsNodes().any { node ->
+                !node.config.contains(androidx.compose.ui.semantics.SemanticsProperties.Disabled)
+            }
+        }
+        compose.onNodeWithText("Take photo").performClick()
+
+        // Back on the area, with the check it started waiting for its AFTER photo.
+        compose.waitUntil(timeoutMillis = 30_000) {
+            compose.onAllNodesWithText("Take AFTER photo").fetchSemanticsNodes().isNotEmpty() ||
+                compose.onAllNodesWithText("Camera error:", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        val errors = compose.onAllNodesWithText("Camera error:", substring = true)
+            .fetchSemanticsNodes()
+            .map { node -> node.config.toString() }
+        org.junit.Assert.assertTrue(
+            "the camera did not open on this device: $errors; cameras on the device: ${cameraInventory()}",
+            errors.isEmpty(),
+        )
+        compose.onNodeWithText("Take AFTER photo").assertExists()
     }
 
     /** The device's cameras and what each reports, for the failure message. */
