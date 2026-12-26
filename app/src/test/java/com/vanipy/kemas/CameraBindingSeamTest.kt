@@ -74,4 +74,20 @@ class CameraBindingSeamTest {
             error!!.contains("IllegalStateException") && error.contains("CameraX is not available"),
         )
     }
+
+    @Test
+    fun `a failure with something behind it names what is behind it too`() {
+        val cause = IllegalArgumentException("Not bound to a valid Camera")
+        val state = bind(provider = null, failure = IllegalStateException("the binding threw", cause))
+        val error = state.error
+        assertNotNull("the failure has to be said out loud", error)
+        // A failed future hands its failure back wrapped, so the message carries the wrapper and
+        // what is behind it - which is the shape a real CameraX refusal came back in.
+        assertTrue(
+            "the message names the failure and what is behind it: $error",
+            error!!.contains("ExecutionException") &&
+                error.contains("IllegalStateException") &&
+                error.contains("the binding threw"),
+        )
+    }
 }

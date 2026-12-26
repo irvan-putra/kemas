@@ -122,4 +122,25 @@ class CaptureScreenTest {
         // Still disabled: nothing is bound on a JVM, which is the point of the shutter waiting.
         compose.onNodeWithText("Take photo").assertIsNotEnabled()
     }
+
+    @Test
+    fun `cancelling the camera screen says so and takes no photo`() {
+        Shadows.shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.CAMERA)
+        var cancelled = 0
+        var captured = 0
+        compose.setContent {
+            CaptureScreen(
+                title = "Take the BEFORE photo",
+                ghostPath = null,
+                photoFile = File(tmp.root, "before.jpg"),
+                onCaptured = { captured++ },
+                onCancel = { cancelled++ },
+            )
+        }
+
+        compose.onNodeWithText("Cancel").performClick()
+
+        assertEquals("cancelling is the screen's own answer", 1, cancelled)
+        assertEquals("and it takes no photo", 0, captured)
+    }
 }
