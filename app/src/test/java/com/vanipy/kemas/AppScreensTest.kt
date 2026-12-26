@@ -133,6 +133,23 @@ class AppScreensTest {
     }
 
     @Test
+    fun `a streak of more than one day reads as days`() {
+        val now = System.currentTimeMillis()
+        val day = 86_400_000L
+        val file = File(tmp.root, "two-days.json")
+        file.writeText(
+            """{"areas":[{"id":"a1","name":"Kitchen","createdAt":$now}],"sessions":[""" +
+                """{"id":"s1","areaId":"a1","beforePath":"/b.jpg","afterPath":"/a.jpg","createdAt":${now - day},"completedAt":${now - day}},""" +
+                """{"id":"s2","areaId":"a1","beforePath":"/b.jpg","afterPath":"/a.jpg","createdAt":$now,"completedAt":$now}]}"""
+        )
+        val store = Store(file)
+
+        compose.setContent { HomeScreen(store = store, version = 0, onOpenArea = {}, onAreaAdded = {}) }
+
+        compose.onNodeWithText("Streak: 2 days").assertIsDisplayed()
+    }
+
+    @Test
     fun `an area with no check invites the before photo`() {
         val store = store()
         val area = store.addArea("Kitchen")
