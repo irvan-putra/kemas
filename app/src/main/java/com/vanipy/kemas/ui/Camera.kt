@@ -118,12 +118,7 @@ fun CaptureScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val previewView = remember { PreviewView(context) }
     val imageCapture = remember { ImageCapture.Builder().build() }
-    var hasPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                PackageManager.PERMISSION_GRANTED
-        )
-    }
+    var hasPermission by remember { mutableStateOf(cameraPermission(context)) }
     var error by remember { mutableStateOf<String?>(null) }
     // The shutter waits for the binding. takePicture on an unbound ImageCapture throws
     // "Not bound to a valid Camera", and the binding is asynchronous: a fast tap on a slow
@@ -134,7 +129,9 @@ fun CaptureScreen(
         ActivityResultContracts.RequestPermission()
     ) { granted -> hasPermission = granted }
 
-    LaunchedEffect(Unit) { if (!hasPermission) permissionLauncher.launch(Manifest.permission.CAMERA) }
+    LaunchedEffect(Unit) {
+        if (!hasPermission && requestPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
+    }
 
     LaunchedEffect(hasPermission) {
         if (!hasPermission) return@LaunchedEffect
