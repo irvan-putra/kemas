@@ -1,0 +1,116 @@
+name: kemas under bombadil (Android driver)
+
+# The app driven as a stranger would drive it: Bombadil's external-driver protocol against the
+# debug APK, on an emulator, failing on a property rather than on a test someone remembered to
+# write. The specification is ci/bombadil-android/spec.ts, the runner ci/bombadil-android/run.sh.
+#
+# Manual only. A campaign is minutes of emulator time and the driver is a prototype: nothing
+# here runs on a push.
+on:
+  workflow_dispatch:
+    inputs:
+      fuzz-minutes:
+        description: How long the fuzz campaign runs
+        required: false
+        default: "8"
+      run-seconds:
+        description: Time limit of one run inside the campaign
+        required: false
+        default: "20"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bombadil-android
+  cancel-in-progress: true
+
+env:
+  # The driver, pinned by commit. Its README calls it a prototype, so a bump is deliberate.
+  DRIVERS_REPO: https://github.com/antithesishq/bombadil-drivers
+  DRIVERS_COMMIT: c0c0788c066049f07610d137955715d059cacf52
+  # What the driver's own build scripts read: the helper APK and the JVMTI agent are built with
+  # these, and the driver's build.gradle.kts takes android.jar from platforms/android-35.
+  NDK_VERSION: 27.0.12077973
+  BUILD_TOOLS: 36.0.0
+  COMPILE_SDK: android-35
+
+jobs:
+  bombadil:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # Two JDKs on purpose. The app builds with 17, as its other workflows do; the driver needs
+      # 21 for its own toolchain. setup-java leaves both in the toolcache and exports
+      # JAVA_HOME_17_X64 and JAVA_HOME_21_X64, so each build gets the one it wants.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # Gradle 8.14 for the driver: it has no wrapper of its own and asks for 8.14.x.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.3"
+
+      - name: The Android SDK packages the driver builds against
+        run: |
+          sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager --install "build-tools;${BUILD_TOOLS}" "platforms;${COMPILE_SDK}" "ndk;${NDK_VERSION}"
+          sdkmanager --list_installed | grep -E "build-tools|platforms;|ndk;" | head -20
+
+      - name: The pinned bombadil binary
+        run: python3 tools/bootstrap.py
+
+      - name: Build the debug APK (JDK 17)
+        run: |
+          chmod +x ./gradlew
+          JAVA_HOME="$JAVA_HOME_17_X64" ./gradlew --no-daemon assembleDebug
+          ls -l app/build/outputs/apk/debug/
+
+      - name: Build the Android driver (JDK 21)
+        run: |
+          git clone "$DRIVERS_REPO" .tools/bombadil-drivers
+          git -C .tools/bombadil-drivers checkout "$DRIVERS_COMMIT"
+          gradle -p .tools/bombadil-drivers/drivers/android --no-daemon installDist
+          ls -l .tools/bombadil-drivers/drivers/android/build/install/bombadil-compose/bin/
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the campaign on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          FUZZ_MINUTES: ${{ inputs.fuzz-minutes }}
+          RUN_SECONDS: ${{ inputs.run-seconds }}
+        with:
+          api-level: 35
+          arch: x86_64
+          target: default
+          profile: pixel_6
+          disable-animations: true
+          # A back camera has to exist: the capture screen binds a preview and a capture use case
+          # to it, and that path is the one with the model behind it. emulated, not virtualscene,
+          # for the reason .github/workflows/instrumented.yml gives: virtualscene renders through
+          # the GPU and this job runs headless on swiftshader.
+          emulator-options: >-
+            -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+            -camera-back emulated -camera-front none
+          script: ci/bombadil-android/run.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bombadil-android
+          path: runs/bombadil-android/
+          if-no-files-found: warn
+          retention-days: 14

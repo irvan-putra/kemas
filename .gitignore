@@ -9,3 +9,7 @@ local.properties
 
 # The pinned bombadil binary and the trace a run keeps (tools/bootstrap.py)
 .tools/
+
+# What a bombadil-android run leaves behind: traces, logs, the screenshot
+# (ci/bombadil-android/run.sh)
+runs/
