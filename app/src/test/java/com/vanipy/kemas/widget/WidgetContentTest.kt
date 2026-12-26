@@ -63,6 +63,26 @@ class WidgetContentTest {
     }
 
     @Test
+    fun `the newest check wins, whichever area it is in`() {
+        val store = Store(File(context.filesDir, "data.json"))
+        val older = store.addArea("Kitchen")
+        val newer = store.addArea("Desk")
+        // Written down rather than taken from the clock: two checks made in the same millisecond
+        // have no order between them.
+        val oldest = store.addArea("Bathroom")
+        val first = store.createSession(oldest.id, "/photos/zero.jpg")
+        val second = store.createSession(older.id, "/photos/one.jpg")
+        val third = store.createSession(newer.id, "/photos/two.jpg")
+        store.completeSession(first.id, "/photos/zero-after.jpg", null, 5f, null)
+        store.completeSession(second.id, "/photos/one-after.jpg", null, 10f, null)
+        store.completeSession(third.id, "/photos/two-after.jpg", null, 20f, null)
+
+        val v = shown(KemasWidgetProvider.buildViews(context))
+
+        assertEquals("Desk", v.text(R.id.widget_zone))
+    }
+
+    @Test
     fun `with no checks the widget says so rather than showing an empty frame`() {
         val v = shown(KemasWidgetProvider.buildViews(context))
 
