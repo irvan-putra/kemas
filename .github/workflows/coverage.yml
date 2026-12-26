@@ -167,8 +167,11 @@ jobs:
       - run: chmod +x ./gradlew
       - name: The merged JaCoCo report
         # The unit tests already ran in their own job; this only reads their data, so the report is
-        # the one figure over both halves.
-        run: ./gradlew --no-daemon :app:jacocoTestReport -x testDebugUnitTest
+        # the one figure over both halves. assembleDebug is here because the report attributes
+        # coverage to the compiled classes, and with the test task skipped nothing else builds them
+        # in this job: without it the report is written with no classes and the gate reads an empty
+        # file.
+        run: ./gradlew --no-daemon :app:assembleDebug :app:jacocoTestReport -x testDebugUnitTest
       - name: Coverage gate
         run: python3 tools/coverage-gate.py
       # A red gate has to say which classes are short, and the log only carries the totals.
