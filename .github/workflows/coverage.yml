@@ -1,9 +1,12 @@
 name: coverage
 
-# The coverage gate on its own: the unit tests, the JaCoCo report, then tools/coverage-ratchet.py,
-# which requires 100 on all four measures over everything this repository writes - tests included -
-# and prints the product figure beside the total. Deploys wait on this workflow rather than running
-# beside it.
+# The coverage gate on its own: the unit tests, the JaCoCo report, then the threshold check, which
+# requires 100 on all four measures over everything this repository writes - tests included - and
+# prints the figure beside the total. Deploys wait on this workflow rather than running beside it.
+#
+# The threshold is the whole gate: there is no baseline and no ratchet. A recorded figure can only
+# hold a lower bar than 100, and one that has to be raised by hand is a second gate that can be
+# left behind (Irvan, 2026-12-26).
 on:
   push:
     branches: [main]
@@ -34,4 +37,4 @@ jobs:
       - name: Unit tests and the JaCoCo report
         run: ./gradlew --no-daemon :app:testDebugUnitTest :app:jacocoTestReport
       - name: Coverage gate
-        run: python3 tools/coverage-ratchet.py
+        run: python3 tools/coverage-ratchet.py --threshold-only

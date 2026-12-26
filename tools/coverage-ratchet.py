@@ -227,6 +227,11 @@ def main():
     ap.add_argument("--update", action="store_true")
     ap.add_argument("--force", action="store_true")
     ap.add_argument("--print-baseline", action="store_true")
+    ap.add_argument(
+        "--threshold-only",
+        action="store_true",
+        help="check the 100 threshold and nothing else: no baseline, no ratchet",
+    )
     args = ap.parse_args()
 
     if not os.path.exists(args.report):
@@ -252,6 +257,24 @@ def main():
             "the report has no " + ", ".join(missing) + " measure: the gate lost part of its scope"
         )
         return 1
+
+    # The gate this repository runs: 100 on all four measures and nothing sitting on top of it.
+    # There is no baseline here on purpose (Irvan, 2026-12-26): a recorded figure can only ever
+    # hold a lower bar than the one this asks for.
+    if args.threshold_only:
+        short = shortfalls(totals)
+        if short:
+            for message in short:
+                print(message)
+            return 1
+        print(
+            "coverage gate: 100% on "
+            + ", ".join(label for _, label in MEASURES)
+            + " ("
+            + ", ".join(f"{label} {totals[label][1]}/{totals[label][0] + totals[label][1]}" for _, label in MEASURES)
+            + ")"
+        )
+        return 0
 
     if args.print_baseline:
         sys.stdout.write(baseline_json(covered, totals))
