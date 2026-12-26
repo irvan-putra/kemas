@@ -132,6 +132,15 @@ class StoreTest {
     }
 
     @Test
+    fun `an area whose only check is finished has nothing open`() {
+        // The area has a check, and it is not open: the second half of what makes a session open
+        // has to be read, not just the area it belongs to.
+        val file = dbWith(completed("done", completedAt = 2000))
+
+        assertNull(store(file).openSessionFor("a1"))
+    }
+
+    @Test
     fun `sessions are newest first`() {
         val file = dbWith(
             """{"id":"first","areaId":"a1","beforePath":"/one.jpg","createdAt":1000}""",
