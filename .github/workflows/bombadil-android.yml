@@ -130,7 +130,7 @@ jobs:
           emulator-options: >-
             -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
             -camera-back emulated -camera-front none
-          script: ci/bombadil-android/run.sh
+          script: bash ci/bombadil-android/run.sh
 
       - uses: actions/upload-artifact@v4
         if: always()
