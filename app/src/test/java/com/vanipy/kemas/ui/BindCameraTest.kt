@@ -84,4 +84,11 @@ class BindCameraTest {
             cameraErrorText(wrapped),
         )
     }
+
+    @Test
+    fun `the permission question is only asked when it is not granted and asking is allowed`() {
+        assertTrue("not granted and allowed to ask", shouldAskForCamera(hasPermission = false, requestPermission = true))
+        assertTrue("granted already, nothing to ask", !shouldAskForCamera(hasPermission = true, requestPermission = true))
+        assertTrue("not granted, but the caller said do not ask", !shouldAskForCamera(hasPermission = false, requestPermission = false))
+    }
 }

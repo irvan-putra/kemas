@@ -65,6 +65,11 @@ class PhotoSavedCallback(
     }
 }
 
+/** Whether the screen should put the permission question to the person: not granted, and allowed to
+ * ask. It is a function so both answers are proven rather than assumed. */
+internal fun shouldAskForCamera(hasPermission: Boolean, requestPermission: Boolean): Boolean =
+    !hasPermission && requestPermission
+
 /**
  * Bind the camera to the preview, as one call, and say what went wrong in enough detail to tell the
  * cases apart.
@@ -130,7 +135,9 @@ fun CaptureScreen(
     ) { granted -> hasPermission = granted }
 
     LaunchedEffect(Unit) {
-        if (!hasPermission && requestPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
+        if (shouldAskForCamera(hasPermission, requestPermission)) {
+            permissionLauncher.launch(Manifest.permission.CAMERA)
+        }
     }
 
     LaunchedEffect(hasPermission) {

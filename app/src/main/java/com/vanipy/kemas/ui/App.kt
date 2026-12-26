@@ -82,6 +82,11 @@ internal fun captureBeforeDone(
     stack.removeAt(stack.lastIndex)
 }
 
+/** Off a capture screen whose check is gone: back to where the person came from. */
+internal fun leaveCapture(stack: MutableList<Screen>) {
+    stack.removeAt(stack.lastIndex)
+}
+
 internal fun captureAfterDone(sessionId: String, stack: MutableList<Screen>, onChanged: () -> Unit) {
     onChanged()
     stack.removeAt(stack.lastIndex)
@@ -156,7 +161,7 @@ fun App(
         is Screen.CaptureAfter -> {
             val session = store.session(screen.sessionId)
             if (session == null) {
-                androidx.compose.runtime.LaunchedEffect(Unit) { stack.removeAt(stack.lastIndex) }
+                androidx.compose.runtime.LaunchedEffect(Unit) { leaveCapture(stack) }
             } else {
                 CaptureScreen(
                     title = "Take the AFTER photo from the same spot",
@@ -405,6 +410,54 @@ fun DeleteConfirmDialog(title: String, message: String, onConfirm: () -> Unit, o
     )
 }
 
+/**
+ * Everything the result screen does once the after photo exists: compare the two pictures, write the
+ * overlay, ask the counter, and record the finished check.
+ *
+ * It is a function rather than the body of an effect because an effect cannot run in a JVM test, and
+ * every decision in here can: the decode, the crop, the mask, the percentage, the overlay and the
+ * record it leaves in the store. Only the counter's own model needs a phone.
+ */
+internal class Comparison(val overlay: Bitmap, val verdict: String?, val clutter: String?)
+
+internal fun compareAndRecord(
+    store: Store,
+    photosDir: File,
+    sessionId: String,
+    beforePath: String,
+    afterPath: String,
+    appContext: android.content.Context,
+    makeCounter: (android.content.Context) -> ClutterCounter,
+    dim: Int = 512,
+): Comparison {
+    val before = Bitmaps.decode(beforePath, dim)
+    val afterRaw = Bitmaps.decode(afterPath, dim)
+    val after = Bitmaps.cropTo(afterRaw, before.width, before.height)
+    val mask = DiffEngine.changeMask(Bitmaps.pixels(before), Bitmaps.pixels(after))
+    val percent = DiffEngine.changedPercent(mask)
+    val overlayBitmap = Bitmaps.fromPixels(
+        DiffEngine.overlay(Bitmaps.pixels(after), mask),
+        after.width,
+        after.height,
+    )
+    val overlayFile = File(photosDir, "overlay-$sessionId.jpg")
+    overlayFile.outputStream().use { overlayBitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+    var verdictText: String? = null
+    val summary = runCatching {
+        val counter = makeCounter(appContext)
+        try {
+            val beforeCounts = counter.countRelevant(before)
+            val afterCounts = counter.countRelevant(after)
+            verdictText = VerdictMaker.make(percent, beforeCounts, afterCounts)
+            formatClutter(beforeCounts, afterCounts)
+        } finally {
+            counter.close()
+        }
+    }.getOrNull()
+    store.completeSession(sessionId, afterPath, overlayFile.absolutePath, percent, verdictText, summary)
+    return Comparison(overlayBitmap, verdictText, summary)
+}
+
 @Composable
 fun VerdictScreen(
     store: Store,
@@ -431,35 +484,11 @@ fun VerdictScreen(
         working = true
         withContext(Dispatchers.Default) {
             runCatching {
-                val dim = 512
-                val before = Bitmaps.decode(current.beforePath, dim)
-                val afterRaw = Bitmaps.decode(afterPath, dim)
-                val after = Bitmaps.cropTo(afterRaw, before.width, before.height)
-                val mask = DiffEngine.changeMask(Bitmaps.pixels(before), Bitmaps.pixels(after))
-                val percent = DiffEngine.changedPercent(mask)
-                val overlayBitmap = Bitmaps.fromPixels(
-                    DiffEngine.overlay(Bitmaps.pixels(after), mask),
-                    after.width,
-                    after.height,
-                )
-                val overlayFile = File(photosDir, "overlay-$sessionId.jpg")
-                overlayFile.outputStream().use { overlayBitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }
-                var verdictText: String? = null
-                val summary = runCatching {
-                    val counter = makeCounter(appContext)
-                    try {
-                        val beforeCounts = counter.countRelevant(before)
-                        val afterCounts = counter.countRelevant(after)
-                        verdictText = VerdictMaker.make(percent, beforeCounts, afterCounts)
-                        formatClutter(beforeCounts, afterCounts)
-                    } finally {
-                        counter.close()
-                    }
-                }.getOrNull()
-                store.completeSession(sessionId, afterPath, overlayFile.absolutePath, percent, verdictText, summary)
-                verdict = verdictText
-                clutter = summary
-                overlay = overlayBitmap
+                compareAndRecord(store, photosDir, sessionId, current.beforePath, afterPath, appContext, makeCounter)
+            }.onSuccess {
+                overlay = it.overlay
+                verdict = it.verdict
+                clutter = it.clutter
             }.onFailure { error = it.message }
         }
         session = store.session(sessionId)
