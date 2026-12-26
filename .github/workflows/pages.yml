@@ -8,8 +8,6 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
-    paths: [site/**, .github/workflows/pages.yml]
-  workflow_dispatch:
 
 permissions:
   pages: write
