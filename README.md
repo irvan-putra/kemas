@@ -94,6 +94,7 @@ what the trial is for.
 - [#2 Coverage gate at 100%, no exclusions: JVM unit tests and the ratchet in the check list](https://github.com/irvan-putra/kemas/issues/2)
 - [#5 Drive the site in a real browser before it deploys](https://github.com/irvan-putra/kemas/issues/5)
 - [#6 Property-based testing on the app: Bombadil's Android driver against kemas](https://github.com/irvan-putra/kemas/issues/6)
+- [#7 Mutation testing: the gate, the weekly run and the first measurement](https://github.com/irvan-putra/kemas/issues/7)
 
 ## License
 
