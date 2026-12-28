@@ -1,6 +1,12 @@
 name: coverage
 
-# The coverage gate: 100 on instructions, branches, functions and lines over everything this
+# The two runs that measure, and the workflow the site deploy waits on: the unit tests and the
+# device tests. The merge and the gate are their own workflow (coverage-gate.yml), because
+# coverage is not a deploy blocker (Irvan, 28 December 2026: "okay 1 and make sure we have
+# similar setup for all repod"). If the tests cannot run, nothing deploys; a figure below 100
+# fails the gate workflow and shows as red there.
+#
+# Originally: 100 on instructions, branches, functions and lines over everything this
 # repository writes, measured where each part of it can run.
 #
 # Two jobs measure, in parallel, because they measure different things and neither needs the other:
@@ -171,82 +177,3 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-  gate:
-    needs: [unit, device]
-    # The point is recorded in this job, so it runs even when a half failed: a red half is the
-    # one whose figure matters most, and a gate skipped on red records nothing at all (Irvan,
-    # 28 December 2026). The downloads tolerate a half that uploaded nothing.
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    # The one job that pushes: it commits this run's coverage point. The two jobs that
-    # measure stay read-only, and the top-level contents: read is what made the bot's
-    # push a 403 and left kemas with no point at all (found 2026-12-26 19:35).
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
-      # Both halves into the directory the report task already reads beside the unit data.
-      - uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          name: kemas-unit-coverage
-          path: app/build/jacoco-parts
-      - uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          name: kemas-instrumented-coverage
-          path: app/build/jacoco-parts
-      - run: chmod +x ./gradlew
-      - name: The merged JaCoCo report
-        # The unit tests already ran in their own job; this only reads their data, so the report is
-        # the one figure over both halves. assembleDebug is here because the report attributes
-        # coverage to the compiled classes, and with the test task skipped nothing else builds them
-        # in this job: without it the report is written with no classes and the gate reads an empty
-        # file.
-        # Two invocations, not one: in a single build Gradle refuses the report task reading the
-        # class directory the compile writes, because nothing declares the order between them.
-        run: |
-          ./gradlew --no-daemon :app:assembleDebug
-          ./gradlew --no-daemon :app:jacocoTestReport -x testDebugUnitTest
-      - name: Coverage gate
-        run: python3 tools/coverage-gate.py
-      # A red gate has to say which classes are short, and the log only carries the totals.
-      - name: Keep the coverage report the gate read
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: kemas-coverage-report
-          path: app/build/reports/jacoco/
-          if-no-files-found: warn
-          retention-days: 7
-
-      - name: Record this run's coverage in the repository
-        # Irvan, app chat 2026-12-26 18:52: the history lives where the work does.
-        # One point per run, keyed on the run id, so a re-run cannot duplicate it.
-        # always(): a repository below its gate is the one whose history matters most.
-        if: always() && github.event_name != 'pull_request'
-        run: |
-          xml=$(find . -name 'jacocoTestReport.xml' -print -quit)
-          # A run whose report is missing is already red above; this step says so and stops
-          # rather than adding a second red for the same cause.
-          test -n "$xml" || { echo "no jacoco report found, so nothing was recorded"; exit 0; }
-          # The push goes through the retrying appender: two runs of one commit race for this
-          # single file, and the plain second push is rejected as non-fast-forward (sapi,
-          # 2026-12-26 19:18; kemas, 19:35). The appender moves onto the remote head, re-applies
-          # this run's point (idempotent on the run id) and fails only when no attempt lands.
-          mkdir -p coverage-point
-          python3 tools/coverage_point.py --jacoco "$xml" --history coverage-point/point.json
-      - name: Upload this run's point for the recorder
-        if: always() && github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage-point
-          path: coverage-point/point.json
-          if-no-files-found: ignore
-          retention-days: 7
