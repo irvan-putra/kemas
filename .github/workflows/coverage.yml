@@ -173,6 +173,10 @@ jobs:
 
   gate:
     needs: [unit, device]
+    # The point is recorded in this job, so it runs even when a half failed: a red half is the
+    # one whose figure matters most, and a gate skipped on red records nothing at all (Irvan,
+    # 28 December 2026). The downloads tolerate a half that uploaded nothing.
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # The one job that pushes: it commits this run's coverage point. The two jobs that
@@ -189,10 +193,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       # Both halves into the directory the report task already reads beside the unit data.
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: kemas-unit-coverage
           path: app/build/jacoco-parts
       - uses: actions/download-artifact@v4
+        continue-on-error: true
         with:
           name: kemas-instrumented-coverage
           path: app/build/jacoco-parts
