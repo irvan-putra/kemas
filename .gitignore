@@ -13,3 +13,7 @@ local.properties
 # What a bombadil-android run leaves behind: traces, logs, the screenshot
 # (ci/bombadil-android/run.sh)
 runs/
+
+# Bytecode: machine and Python-version specific, and it dirties every run
+__pycache__/
+*.pyc
