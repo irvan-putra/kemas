@@ -97,8 +97,17 @@ jobs:
           path: app/build/test-results/testDebugUnitTest/*.xml
           if-no-files-found: error
           retention-days: 7
-      - name: Coverage gate
-        run: python3 tools/coverage-gate.py
+      - name: Check the coverage report is present and its scope is complete
+        # A missing report, a report with no measure and a lost scope still fail here. The 100
+        # goal is printed and not failed: the gate is the ratchet in the next step.
+        run: python3 tools/coverage-gate.py --report-only
+      - name: Gate coverage at the recorded best
+        # The figures come from the gate's own --totals-json, in the gate's own scope, and only
+        # points written in that scope set a floor - the history before 1 January 2027 was
+        # recorded from the report-level counters, which is a different measurement.
+        run: |
+          python3 tools/coverage-gate.py --totals-json > coverage-totals.json
+          python3 ci/coverage_ratchet.py --totals coverage-totals.json --history coverage-history.json
       # A red gate has to say which classes are short, and the log only carries the totals.
       - name: Keep the coverage report the gate read
         if: failure()

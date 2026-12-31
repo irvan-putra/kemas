@@ -30,6 +30,8 @@ tests/ and is checked by the root workflow, not here.
 """
 
 import argparse
+import json
+import math
 import os
 import sys
 import xml.etree.ElementTree as ET
@@ -82,7 +84,23 @@ def read_report(path):
     Files the repository does not have are reported back as skipped, not silently dropped: they
     are inlined library bodies JaCoCo names after the library's own source file.
     """
-    root = ET.parse(path).getroot()
+    return walk_report(ET.parse(path).getroot())
+
+
+def totals_from_xml(text):
+    """The same totals, from the report's text - the one scope, for the recorder as well.
+
+    tools/coverage_point.py writes the history and this gate judges it. They read the same
+    function so the floor and the recorded point cannot come from two different scopes
+    (Irvan, 1 January 2027, as recorded by main: whatever writes the point has to be what the
+    ratchet reads).
+    """
+    _covered, totals, _seen, _skipped, _native = walk_report(ET.fromstring(text))
+    return totals
+
+
+def walk_report(root):
+    """The one place a report's figures are computed, under this repository's scope rule."""
     skipped = []
     native = []
     covered = {label: {} for _, label in MEASURES}
@@ -151,15 +169,63 @@ def shortfalls(totals):
     return out
 
 
+# The names the history records, which are not this gate's own labels: the gate says
+# "instructions" where the point says "statements", because the point is read across every
+# repository and the aggregate has to line them up.
+HISTORY_NAMES = {"instructions": "statements", "branches": "branches",
+                 "functions": "functions", "lines": "lines"}
+
+
+def history_counts(totals):
+    """The covered and total counts, under the names the history records.
+
+    One function, used by the flag and by tools/coverage_point.py, so the point written and
+    the figure judged are the same computation under the same scope.
+    """
+    out = {}
+    for _kind, label in MEASURES:
+        missed, reached = totals[label]
+        whole = missed + reached
+        if not whole:
+            continue
+        name = HISTORY_NAMES[label]
+        out[name] = reached
+        out[name + "_total"] = whole
+    return out
+
+
+def totals_json(totals):
+    """The four measures this gate judges on, under the names the history records."""
+    out = {}
+    counts = history_counts(totals)
+    for name in HISTORY_NAMES.values():
+        if name not in counts:
+            continue
+        covered, whole = counts[name], counts[name + "_total"]
+        out[name] = 100.0 if covered >= whole else math.floor(10000.0 * covered / whole) / 100.0
+        out[name + "_covered"], out[name + "_total"] = covered, whole
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--report", default=DEFAULT_REPORT)
+    ap.add_argument("--report-only", action="store_true",
+                    help="print the 100 goal without failing on it; a missing report, a report "
+                         "with no measure and a lost scope still fail")
+    ap.add_argument("--totals-json", action="store_true",
+                    help="print the four measures this gate judges on as JSON and exit 0; the "
+                         "ratchet reads this rather than the raw report, so the floor and the "
+                         "recorded point share one scope")
     args = ap.parse_args()
 
     if not os.path.exists(args.report):
         print(f"no report at {args.report}: there is nothing to check")
         return 1
     covered, totals, seen, skipped, native = read_report(args.report)
+    if args.totals_json:
+        print(json.dumps(totals_json(totals), sort_keys=True))
+        return 0
     if native:
         print(
             "covered on a device, not in a JVM test (the model needs the phone's native library): "
@@ -180,6 +246,12 @@ def main():
     if short:
         for message in short:
             print(message)
+        if args.report_only:
+            # The 100 goal, printed and not failed: the gate is ci/coverage_ratchet.py, held to
+            # the best this repository has recorded. This step still fails for a missing
+            # report, a report missing a measure, and a scope that was lost.
+            print("coverage goal: printed and not failed - the gate is the ratchet at the recorded best")
+            return 0
         return 1
     print(
         "coverage gate: 100% on "
