@@ -94,7 +94,6 @@ what the trial is for.
 - [#2 Coverage gate at 100%, no exclusions: JVM unit tests and the ratchet in the check list](https://github.com/irvan-putra/kemas/issues/2)
 - [#5 Drive the site in a real browser before it deploys](https://github.com/irvan-putra/kemas/issues/5)
 - [#6 Property-based testing on the app: Bombadil's Android driver against kemas](https://github.com/irvan-putra/kemas/issues/6)
-- [#7 Mutation testing: the gate, the weekly run and the first measurement](https://github.com/irvan-putra/kemas/issues/7)
 
 ## License
 
@@ -105,8 +104,6 @@ AGPL-3.0: the GNU Affero General Public License, version 3 (see `LICENSE`). Decl
 - [#1 Cleaning-session pill](https://github.com/irvan-putra/kemas/issues/1)
 - [#2 Coverage gate at 100%, no exclusions: JVM unit tests and the ratchet in the check list](https://github.com/irvan-putra/kemas/issues/2)
 - [#6 Property-based testing on the app: Bombadil's Android driver against kemas](https://github.com/irvan-putra/kemas/issues/6)
-- [#7 Mutation testing: the gate, the weekly run and the first measurement](https://github.com/irvan-putra/kemas/issues/7)
-- [#8 Mutation testing: PIT on the JVM unit tests, the gate and the first measurement](https://github.com/irvan-putra/kemas/issues/8)
 - [#9 Coverage red on the unit tests since d9df5cc1](https://github.com/irvan-putra/kemas/issues/9)
 
 
