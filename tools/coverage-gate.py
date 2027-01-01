@@ -52,6 +52,11 @@ MEASURES = (
 )
 
 
+# The repository this gate belongs to, so the roots below mean the same thing whatever
+# directory the gate is started from: relative to the caller they found nothing under ci/ and the
+# ratchet's tests errored with KeyError 'statements' (1 January 2027).
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 SOURCE_ROOTS = ("app/src/main/java",)
 
 # One file cannot run on a JVM at all. ModelRunner maps the bundled TensorFlow Lite model and runs
@@ -74,7 +79,7 @@ def native_only(pkg_name, file_name):
 def own_source(pkg_name, file_name):
     """True when this repository has that source file under its own source tree."""
     return any(
-        os.path.exists(os.path.join(root, pkg_name, file_name)) for root in SOURCE_ROOTS
+        os.path.exists(os.path.join(ROOT, root, pkg_name, file_name)) for root in SOURCE_ROOTS
     )
 
 
