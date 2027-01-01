@@ -116,7 +116,7 @@ jobs:
         # recorded from the report-level counters, which is a different measurement.
         run: |
           python3 tools/coverage-gate.py --totals-json > coverage-totals.json
-          python3 "$RUNNER_TEMP/coverage_ratchet.py" --totals coverage-totals.json --history coverage-history.json
+          python3 "$RUNNER_TEMP/coverage_ratchet.py" --totals coverage-totals.json --history coverage-history.json --slice total
       # A red gate has to say which classes are short, and the log only carries the totals.
       - name: Keep the coverage report the gate read
         if: failure()
